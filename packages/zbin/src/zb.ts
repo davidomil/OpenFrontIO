@@ -1140,16 +1140,15 @@ export function context(): ZbContext {
 }
 
 /**
- * JIT-compiles a zb schema root so its `.safeParse()` and `.parseBytes()`
- * validation runs through Zod's compiled evaluation path while preserving
- * its binary encoding methods.
+ * Compiles validation when runtime code generation is permitted by the
+ * configured Zod policy. Retains binary encoding methods in either mode.
  */
 export function compile<S extends z.ZodType>(schema: ZbSchema<S>): ZbSchema<S> {
   const codec = explicit.get(schema);
   if (!codec) {
     throw schemaError("$", "zb.compile requires a registered zb schema root");
   }
-  return attach(z.compile(schema), codec);
+  return z.config().jitless ? schema : attach(z.compile(schema), codec);
 }
 
 export type infer<S extends z.ZodType> = z.infer<S>;

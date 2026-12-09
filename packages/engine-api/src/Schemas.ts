@@ -1,6 +1,7 @@
 import { zb } from "@openfront/zbin";
 import quickChatData from "resources/QuickChat.json";
 import { z } from "zod";
+import { compileSchema } from "./CompileSchema";
 import {
   AllPlayers,
   CustomGameMap,
@@ -279,7 +280,7 @@ export const ScenarioVersionSchema = z.object({
 
 export const MAX_BOTS = 1000;
 
-export const GameConfigSchema = z.compile(
+export const GameConfigSchema = compileSchema(
   z.object({
     // Custom goes last, so the stock maps keep their zbin enum indices.
     gameMap: z.enum({ ...GameMapType, Custom: CustomGameMap }),
@@ -684,7 +685,7 @@ export const CrowdControlIntentSchema = z.object({
     .optional(),
 });
 
-export const IntentSchema = z.compile(
+export const IntentSchema = compileSchema(
   z.discriminatedUnion("type", [
     AttackIntentSchema,
     CancelAttackIntentSchema,
@@ -733,7 +734,7 @@ export const ADMIN_BOT_CLIENT_ID: ClientID = "ADMINBOT";
 // Server utility types
 //
 
-export const TurnSchema = z.compile(
+export const TurnSchema = compileSchema(
   z.object({
     turnNumber: zb.uint(),
     intents: StampedIntentSchema.array(),

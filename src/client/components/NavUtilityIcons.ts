@@ -2,17 +2,10 @@ import { html, LitElement, nothing, render, TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { desktopQuit, requestDesktopQuit } from "../DesktopShell";
 import { closeMobileSidebar } from "../Navigation";
-import { getCurrentLanguage, translateText } from "../Utils";
+import { translateText } from "../Utils";
 import { NavNotificationsController } from "./NavNotificationsController";
-import { usernameText } from "./ui/UsernameText";
 
 let nextNotificationsPanelId = 0;
-
-const REQUEST_DATE_FORMAT: Intl.DateTimeFormatOptions = {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-};
 
 /**
  * The news bell, help "?", settings cogwheel and (on the desktop shell) a
@@ -217,12 +210,6 @@ export class NavUtilityIcons extends LitElement {
     `;
   }
 
-  private openFriendRequests = (): void => {
-    this.closeNotifications();
-    closeMobileSidebar();
-    window.location.hash = "modal=account&tab=friends";
-  };
-
   private openReleaseNotes = (): void => {
     this._notifications.markVersionSeen();
     this.closeNotifications();
@@ -230,15 +217,7 @@ export class NavUtilityIcons extends LitElement {
     window.location.hash = "modal=news";
   };
 
-  private formatRequestDate(iso: string): string {
-    return new Date(iso).toLocaleDateString(
-      getCurrentLanguage(),
-      REQUEST_DATE_FORMAT,
-    );
-  }
-
   private renderNotificationsMenu(): TemplateResult {
-    const friendRequests = this._notifications.friendRequests();
     const hasNewVersion = this._notifications.hasNewVersion();
     return html`
       <div
@@ -278,56 +257,8 @@ export class NavUtilityIcons extends LitElement {
                 `
               : ""
           }
-          ${friendRequests.map(
-            (request) => html`
-              <button
-                role="menuitem"
-                class="w-full px-4 py-3 flex items-start gap-3 text-left hover:bg-white/10 transition-colors border-b border-white/5 last:border-b-0"
-                @click=${this.openFriendRequests}
-              >
-                <span
-                  class="mt-0.5 flex items-center justify-center w-8 h-8 rounded-full bg-blue-500/15 text-blue-300 shrink-0"
-                  aria-hidden="true"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    class="w-4 h-4"
-                  >
-                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                    <circle cx="9" cy="7" r="4" />
-                    <line x1="19" y1="8" x2="19" y2="14" />
-                    <line x1="22" y1="11" x2="16" y2="11" />
-                  </svg>
-                </span>
-                <span class="min-w-0 flex-1">
-                  <span class="block text-xs text-white/50">
-                    ${translateText("notifications.friend_request")}
-                  </span>
-                  <span class="block truncate text-sm font-semibold text-white">
-                    ${
-                      request.username
-                        ? usernameText(
-                            request.username,
-                            "text-white font-semibold",
-                          )
-                        : request.publicId
-                    }
-                  </span>
-                  <span class="block mt-1 text-[10px] text-white/35">
-                    ${this.formatRequestDate(request.createdAt)}
-                  </span>
-                </span>
-              </button>
-            `,
-          )}
           ${
-            !hasNewVersion && friendRequests.length === 0
+            !hasNewVersion
               ? html`
                   <p class="px-4 py-6 text-center text-sm text-white/50">
                     ${translateText("notifications.empty")}

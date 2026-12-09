@@ -26,7 +26,7 @@ export const MAP_WEIGHTS_POLL_MS = 60_000;
  * weights it last fetched.
  */
 export async function fetchMapWeights(): Promise<MapWeights> {
-  const response = await fetch(`${ServerEnv.jwtIssuer()}/map_weights`, {
+  const response = await fetch(`${ServerEnv.apiBase()}/map_weights`, {
     signal: AbortSignal.timeout(5000),
     headers: { "x-api-key": ServerEnv.apiKey() },
   });

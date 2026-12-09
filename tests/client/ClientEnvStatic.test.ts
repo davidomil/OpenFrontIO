@@ -44,6 +44,7 @@ function staticPage() {
 function stubLocation(host: string) {
   Object.defineProperty(window, "location", {
     value: {
+      origin: `https://${host}`,
       protocol: "https:",
       host,
       hostname: host,
@@ -72,7 +73,7 @@ describe("a page carrying only environment values", () => {
     expect(ClientEnv.gitCommit()).toBe(OWN);
     expect(ClientEnv.jwtAudience()).toBe("openfront.io");
     expect(ClientEnv.turnstileSiteKey()).toBe("site-key");
-    expect(ClientEnv.jwtIssuer()).toBe("https://api.openfront.io");
+    expect(ClientEnv.jwtIssuer()).toBe("https://openfront.io/local-api");
   });
 
   it("reports no instance id rather than throwing", () => {

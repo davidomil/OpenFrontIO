@@ -4,7 +4,9 @@ import { base64url } from "jose";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getApiBase } from "../../src/client/ApiBase";
 import {
+  authenticateLocalAccount,
   clearLocalSession,
+  getAuthHeader,
   isSessionActive,
   userAuth,
 } from "../../src/client/Auth";
@@ -111,6 +113,72 @@ describe("isSessionActive against a real in-memory JWT", () => {
   });
 
   it("is false with no session at all", () => {
+    expect(isSessionActive(ME)).toBe(false);
+  });
+  it.each(["login", "register"] as const)(
+    "installs a local %s session without a second exchange",
+    async (action) => {
+      const fetch = vi.fn(
+        async () =>
+          new Response(JSON.stringify({ jwt: jwtFor(ME), expiresIn: 3600 }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+      );
+      vi.stubGlobal("fetch", fetch);
+      expect(
+        await authenticateLocalAccount(
+          action,
+          "Local Player",
+          "local-password",
+        ),
+      ).toEqual({ ok: true });
+      expect(await getAuthHeader()).toBe(`Bearer ${jwtFor(ME)}`);
+      expect(isSessionActive(ME)).toBe(true);
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(fetch).toHaveBeenCalledWith(
+        `${getApiBase()}/auth/${action}`,
+        expect.objectContaining({
+          method: "POST",
+          credentials: "include",
+          body: JSON.stringify({
+            username: "Local Player",
+            password: "local-password",
+          }),
+        }),
+      );
+    },
+  );
+
+  it.each([401, 409])(
+    "shows a local account refusal (%i) without installing a session",
+    async (status) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          async () =>
+            new Response(JSON.stringify({ error: "Account refused" }), {
+              status,
+            }),
+        ),
+      );
+      expect(
+        await authenticateLocalAccount("login", "Local Player", "bad-password"),
+      ).toEqual({ ok: false, error: "Account refused" });
+      expect(isSessionActive(ME)).toBe(false);
+    },
+  );
+
+  it("reports a disconnected local server without installing a session", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("network unavailable");
+      }),
+    );
+    expect(
+      await authenticateLocalAccount("login", "Local Player", "local-password"),
+    ).toEqual({ ok: false, error: "The local server could not be reached." });
     expect(isSessionActive(ME)).toBe(false);
   });
 });

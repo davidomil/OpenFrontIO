@@ -30,21 +30,21 @@ describe("gamePortal", () => {
 
   // CrazyGames' detection claims any iframe it can't identify, so on
   // VIVERSE (or Poki) it answers true as well.
-  it("picks VIVERSE over the CrazyGames iframe fallback", async () => {
+  it("ignores VIVERSE and CrazyGames provider detection", async () => {
     on.viverse = on.crazy = true;
-    expect(gamePortal.name()).toBe("viverse");
-    expect(await gamePortal.getUserToken()).toBe("viverse-token");
+    expect(gamePortal.name()).toBeNull();
+    expect(await gamePortal.getUserToken()).toBeNull();
   });
 
-  it("picks Poki over VIVERSE and CrazyGames", async () => {
+  it("ignores all external portal detection", async () => {
     on.poki = on.viverse = on.crazy = true;
-    expect(gamePortal.name()).toBe("poki");
-    expect(await gamePortal.getUserToken()).toBe("poki-token");
+    expect(gamePortal.name()).toBeNull();
+    expect(await gamePortal.getUserToken()).toBeNull();
   });
 
-  it("is CrazyGames when nothing else claims the frame", async () => {
+  it("keeps CrazyGames frames on the local account flow", async () => {
     on.crazy = true;
-    expect(gamePortal.name()).toBe("crazygames");
-    expect(await gamePortal.getUserToken()).toBe("crazygames-token");
+    expect(gamePortal.name()).toBeNull();
+    expect(await gamePortal.getUserToken()).toBeNull();
   });
 });

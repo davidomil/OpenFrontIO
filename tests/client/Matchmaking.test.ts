@@ -458,6 +458,12 @@ describe("MatchmakingModal identity gate", () => {
     return modal;
   }
 
+  it("admits a local account to ranked matchmaking", async () => {
+    await openWith(userMe([], { local: { username: "Local Player" } }));
+    await vi.waitFor(() => expect(sockets).toHaveLength(1));
+    expect(showPage).not.toHaveBeenCalled();
+  });
+
   it("admits a Steam-only account to ranked matchmaking", async () => {
     const modal = await openWith(userMe([], STEAM_ONLY_USER));
 
@@ -800,7 +806,7 @@ describe("MatchmakingModal queue join carries the page's build", () => {
     const { socket } = await openAndJoin("1v1");
 
     expect(socket.url).toBe(
-      `ws://matchmaking.test/matchmaking/join?instance_id=test-instance&mode=1v1&version=${OWN}&site=openfront.test`,
+      `ws://matchmaking.test/matchmaking/join?instance_id=test-instance&mode=1v1&version=${OWN}`,
     );
   });
 
@@ -810,7 +816,7 @@ describe("MatchmakingModal queue join carries the page's build", () => {
     const { socket } = await openAndJoin("2v2");
 
     expect(socket.url).toBe(
-      "ws://matchmaking.test/matchmaking/join?instance_id=test-instance&mode=2v2&site=openfront.test",
+      "ws://matchmaking.test/matchmaking/join?instance_id=test-instance&mode=2v2",
     );
   });
 });
@@ -838,12 +844,12 @@ describe("MatchmakingModal queue join carries the page's site", () => {
     vi.useRealTimers();
   });
 
-  it("sends the site whose server list this page reads", async () => {
+  it("keeps the local queue independent of upstream fleet site names", async () => {
     envMocks.siteHost.mockReturnValue("beta.openfront.test");
 
     const { socket } = await openAndJoin("1v1");
 
-    expect(socket.url).toContain("&site=beta.openfront.test");
+    expect(socket.url).not.toContain("site=");
   });
 
   it("omits the site when it is not a name the API accepts", async () => {

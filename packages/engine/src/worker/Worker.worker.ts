@@ -1,3 +1,4 @@
+import "@openfront/engine-api/DisableSchemaJit";
 import {
   ErrorUpdate,
   GameUpdateViewData,

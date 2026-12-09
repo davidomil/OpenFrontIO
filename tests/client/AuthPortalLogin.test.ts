@@ -16,6 +16,7 @@ vi.mock("../../src/client/GamePortal", () => ({ gamePortal: portal }));
 const { clearLocalSession, sessionUncertain, userAuth } =
   await import("../../src/client/Auth");
 const { ClientEnv } = await import("../../src/client/ClientEnv");
+const { getApiBase } = await import("../../src/client/ApiBase");
 
 // Portal players exchange a fresh portal token at /auth/<portal> rather than
 // using the refresh cookie, which a cross-site iframe never sends.
@@ -57,7 +58,7 @@ describe("portal login", () => {
       await userAuth();
       expect(fetchMock).toHaveBeenCalledOnce();
       const [url, init] = fetchMock.mock.calls[0];
-      expect(url).toBe(`https://api.openfront.dev/auth/${name}`);
+      expect(url).toBe(`${getApiBase()}/auth/${name}`);
       expect(JSON.parse(init.body)).toEqual({ token: "portal-token" });
       // Bounded, so an exchange that never answers can't stall userAuth().
       expect(init.signal).toBeInstanceOf(AbortSignal);
@@ -70,9 +71,7 @@ describe("portal login", () => {
       portal.name.mockReturnValue(name);
       await userAuth();
       expect(fetchMock).toHaveBeenCalledOnce();
-      expect(fetchMock.mock.calls[0][0]).toBe(
-        "https://api.openfront.dev/auth/refresh",
-      );
+      expect(fetchMock.mock.calls[0][0]).toBe(`${getApiBase()}/auth/refresh`);
     },
   );
 

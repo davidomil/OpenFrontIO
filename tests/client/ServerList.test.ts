@@ -98,6 +98,7 @@ function setWorkerBootstrap(overrides: Record<string, unknown> = {}) {
 
 function stubLocation(host: string, pathname = "/", search = "") {
   const loc: any = {
+    origin: `https://${host}`,
     protocol: "https:",
     host,
     hostname: host,
@@ -146,6 +147,32 @@ afterEach(() => {
 });
 
 describe("which list a page asks for", () => {
+  it("keeps standalone guest multiplayer independent of the account API", async () => {
+    vi.useFakeTimers();
+    setBootstrap({
+      gameEnv: "dev",
+      jwtAudience: "localhost",
+      serverHost: undefined,
+      siteHost: undefined,
+      cluster: { a: { host: "localhost", numWorkers: 1 } },
+    });
+    stubLocation("192.168.8.100:18080").protocol = "http:";
+    fetchMock.mockRejectedValue(new Error("Account API is not installed"));
+
+    expect(serverListSite()).toBeUndefined();
+    startServerListPolling();
+    expect(await ensureServerList()).toBe("fallback");
+    expect(await refreshServerList()).toBe("fallback");
+    expect(await retryServerList()).toBe("fallback");
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(backendUnreachableConfirmed()).toBe(false);
+    expect(ClientEnv.serverHttpBase()).toBe("http://192.168.8.100:18080");
+    expect(ClientEnv.serverWsBase()).toBe("ws://192.168.8.100:18080");
+    expect(ClientEnv.numWorkers()).toBe(1);
+  });
+
   it("a web page asks for the site it was loaded from", () => {
     // siteHost (the apex) wins over a deployment host the page may have
     // been fetched from directly; without it, the document host is the site.
@@ -164,7 +191,7 @@ describe("which list a page asks for", () => {
 
   it("builds the API url from the audience and the site", () => {
     expect(serverListUrl("openfront.io")).toBe(
-      "https://api.openfront.io/cluster.json?site=openfront.io",
+      "https://openfront.io/local-api/cluster.json?site=openfront.io",
     );
   });
 });
@@ -180,7 +207,7 @@ describe("ensureServerList", () => {
     expect(await ensureServerList()).toBe("api");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0][0])).toBe(
-      "https://api.openfront.io/cluster.json?site=openfront.io",
+      "https://openfront.io/local-api/cluster.json?site=openfront.io",
     );
     expect(ClientEnv.serverWsBase()).toBe("wss://falk2-b.openfront.io");
     expect(ClientEnv.serverHttpBase()).toBe("https://falk2-b.openfront.io");

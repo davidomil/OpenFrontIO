@@ -80,7 +80,7 @@ describe("ClientEnv", () => {
     expect(ClientEnv.instanceId()).toBe("");
   });
 
-  test("jwtIssuer maps 'localhost' to http://localhost:8787", () => {
+  test("jwtIssuer uses the same-origin local API for localhost", () => {
     window.BOOTSTRAP_CONFIG = {
       gameEnv: "dev",
       numWorkers: 1,
@@ -89,10 +89,10 @@ describe("ClientEnv", () => {
       instanceId: "x",
       gitCommit: "DEV",
     };
-    expect(ClientEnv.jwtIssuer()).toBe("http://localhost:8787");
+    expect(ClientEnv.jwtIssuer()).toBe(`${window.location.origin}/local-api`);
   });
 
-  test("jwtIssuer derives api.<audience> for non-localhost", () => {
+  test("jwtIssuer stays local when a bootstrap contains the upstream audience", () => {
     window.BOOTSTRAP_CONFIG = {
       gameEnv: "prod",
       numWorkers: 1,
@@ -101,6 +101,6 @@ describe("ClientEnv", () => {
       instanceId: "x",
       gitCommit: "abc123",
     };
-    expect(ClientEnv.jwtIssuer()).toBe("https://api.openfront.io");
+    expect(ClientEnv.jwtIssuer()).toBe(`${window.location.origin}/local-api`);
   });
 });

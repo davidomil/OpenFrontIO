@@ -357,7 +357,7 @@ describe("RenderHtml environment-only render", () => {
         `        gameEnv: ${JSON.stringify(ServerEnv.gameEnvName())},`,
         `        cluster: ${JSON.stringify(ServerEnv.cluster())},`,
         '        instanceLetter: "a",',
-        '        turnstileSiteKey: "test-key",',
+        '        turnstileSiteKey: "",',
         '        jwtAudience: "openfront.io",',
         '        stripePublishableKey: "pk_test_abc",',
         '        faroCollectorUrl: "https://faro.example/collect/k",',
@@ -390,14 +390,10 @@ describe("RenderHtml environment-only render", () => {
     expect(config.serverHost).toBe("blue.openfront.io");
   });
 
-  it("renders valid Schema.org VideoGame JSON-LD", async () => {
+  it("renders a local page with no third-party scripts or challenge key", async () => {
+    vi.stubEnv("TURNSTILE_SITE_KEY", "");
     const html = await renderHtmlContent(REAL_TEMPLATE);
-    const match = html.match(
-      /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
-    );
-    expect(match).not.toBeNull();
-    const data = JSON.parse(match![1]);
-    expect(data["@type"]).toBe("VideoGame");
-    expect(data.name).toBe("OpenFront");
+    expect(bootstrapConfig(html).turnstileSiteKey).toBe("");
+    expect(html).not.toMatch(/<script[^>]+src=["']https?:\/\//);
   });
 });

@@ -110,7 +110,7 @@ describe("openReplayViewer", () => {
   });
 });
 
-test("a game from another build is watched on its versioned shell", async () => {
+test("never probes an upstream replay shell for another build", async () => {
   const fetchFn = vi.fn(
     async () => new Response("", { headers: { "content-type": "text/html" } }),
   );
@@ -119,9 +119,8 @@ test("a game from another build is watched on its versioned shell", async () => 
     expect(await versionedViewerUrl("abcd1234")).toBeNull(); // dev: no shell host
     expect(fetchFn).not.toHaveBeenCalled();
     config("prod", "openfront.io");
-    expect(await versionedViewerUrl("abcd1234")).toBe(
-      "https://replay.openfront.io/abcd1234",
-    );
+    expect(await versionedViewerUrl("abcd1234")).toBeNull();
+    expect(fetchFn).not.toHaveBeenCalled();
   } finally {
     vi.unstubAllGlobals();
   }

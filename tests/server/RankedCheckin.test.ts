@@ -143,7 +143,7 @@ describe("rankedCheckinPass", () => {
 
     expect(fetchFn).toHaveBeenCalledTimes(1);
     const [url, init] = vi.mocked(fetchFn).mock.calls[0];
-    expect(url).toBe("https://api.openfront.io/matchmaking/checkin");
+    expect(url).toBe("http://127.0.0.1:8787/matchmaking/checkin");
     const body = JSON.parse(String((init as RequestInit).body));
     // The body is otherwise unchanged by OPE-469; the API keys its queue
     // off it.

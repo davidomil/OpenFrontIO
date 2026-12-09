@@ -71,7 +71,7 @@ export async function getUserMe(
 ): Promise<{ type: "success"; response: UserMeResponse } | UserMeError> {
   try {
     // Get the user object
-    const response = await fetch(ServerEnv.jwtIssuer() + "/users/@me", {
+    const response = await fetch(ServerEnv.apiBase() + "/users/@me", {
       headers: {
         authorization: `Bearer ${token}`,
         "x-api-key": ServerEnv.apiKey(),

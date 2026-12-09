@@ -4,7 +4,6 @@ import { AccountSettingsPanel } from "../../../src/client/components/AccountSett
 import { ownHiddenLevelBadge } from "../../../src/client/OwnLevelBadge";
 
 type UserMePlayer = UserMeResponse["player"];
-type UserMeUser = UserMeResponse["user"];
 
 // Mock translateText as identity so key assertions are exact, mirroring
 // AccountModal.rendering.test.ts.
@@ -45,134 +44,42 @@ function makePlayer(overrides: Partial<UserMePlayer> = {}): UserMePlayer {
   } as UserMePlayer;
 }
 
-describe("AccountSettingsPanel — marketing-consent card", () => {
-  let panel: AccountSettingsPanel;
-
-  beforeEach(async () => {
-    if (!customElements.get("account-settings-panel")) {
-      customElements.define("account-settings-panel", AccountSettingsPanel);
-    }
-    panel = document.createElement(
-      "account-settings-panel",
-    ) as AccountSettingsPanel;
+describe("AccountSettingsPanel local account", () => {
+  it("omits email marketing and social linking while preserving privacy and deletion", async () => {
+    const panel = new AccountSettingsPanel();
+    panel.player = makePlayer({
+      levelHidden: false,
+      searchHidden: false,
+      marketingConsent: { consented: "approved", hasEmail: true },
+    });
+    panel.user = { local: { username: "Local Player" } };
     document.body.appendChild(panel);
     await panel.updateComplete;
-  });
-
-  afterEach(() => {
-    document.body.removeChild(panel);
-    vi.clearAllMocks();
-  });
-
-  async function setState(
-    player: UserMePlayer,
-    user: UserMeUser,
-  ): Promise<void> {
-    panel.player = player;
-    panel.user = user;
+    expect(
+      panel.querySelector(
+        "input[type=email], identity-token-card, [data-store-settings]",
+      ),
+    ).toBeNull();
+    expect(panel.textContent).not.toContain("account_modal.marketing_title");
+    expect(panel.textContent).toContain("account_modal.privacy_title");
+    expect(panel.textContent).toContain("account_modal.delete_account");
+    (
+      panel.querySelector(
+        'o-button[translationKey="account_modal.delete_account_title"]',
+      ) as HTMLElement
+    ).click();
     await panel.updateComplete;
-  }
-
-  function findSwitch(): HTMLButtonElement | null {
-    return panel.querySelector(
-      'button[role="switch"]',
-    ) as HTMLButtonElement | null;
-  }
-
-  // The bug (OPE-397): Steam-primary AND no email hits both suppressions at
-  // once, collapsing the card's only control to nothing.
-  it("renders the toggle DISABLED, with Steam-specific copy, for a Steam-primary user with no email", async () => {
-    await setState(
-      makePlayer({
-        marketingConsent: { consented: "no_response", hasEmail: false },
-      }),
-      { steam: { steamId: "1", personaName: "P", avatarUrl: null } },
+    const dialog = panel.querySelector(
+      "delete-account-dialog",
+    ) as HTMLElement & { updateComplete: Promise<unknown> };
+    await dialog.updateComplete;
+    expect(document.body.textContent).toContain(
+      "account_modal.delete_account_replays_notice",
     );
-
-    const text = panel.textContent ?? "";
-    // The description must not instruct a remedy the build doesn't offer.
-    expect(text).toContain("account_modal.marketing_no_email_steam");
-    // Not the generic "link an email" copy — that instructs a remedy this
-    // build doesn't offer to a Steam-primary player. (Its key is a prefix of
-    // the Steam-specific one asserted above, so this can't use toContain.)
-    expect(text).not.toMatch(/marketing_no_email(?!_steam)/);
-    expect(text).not.toContain("account_modal.marketing_desc");
-
-    // The toggle is present (not omitted) and disabled — the row stays
-    // visually intact instead of collapsing to text.
-    const toggle = findSwitch();
-    expect(toggle).toBeTruthy();
-    expect(toggle!.disabled).toBe(true);
-
-    // No email-binding fallback either — Steam is primary, no linking UI.
-    expect(panel.querySelector("input[type=email]")).toBeNull();
-  });
-
-  // Clicking a disabled control should never fire a consent request — belt
-  // and braces alongside the `disabled` attribute (setConsent's own guard).
-  it("does not call setMarketingConsent when the disabled Steam toggle is clicked", async () => {
-    const { setMarketingConsent } = await import("../../../src/client/Api");
-    await setState(
-      makePlayer({
-        marketingConsent: { consented: "no_response", hasEmail: false },
-      }),
-      { steam: { steamId: "1", personaName: "P", avatarUrl: null } },
+    expect(document.body.textContent).not.toContain(
+      "account_modal.delete_account_purchases_warning",
     );
-
-    findSwitch()!.click();
-    await panel.updateComplete;
-
-    expect(setMarketingConsent).not.toHaveBeenCalled();
-  });
-
-  // Unaffected combination: has email → the working, enabled toggle.
-  it("renders a working enabled toggle when the account has an email", async () => {
-    const { setMarketingConsent } = await import("../../../src/client/Api");
-    await setState(
-      makePlayer({
-        marketingConsent: { consented: "denied", hasEmail: true },
-      }),
-      { email: "player@example.com" },
-    );
-
-    const text = panel.textContent ?? "";
-    expect(text).toContain("account_modal.marketing_desc");
-    expect(text).not.toContain("account_modal.marketing_no_email");
-
-    const toggle = findSwitch();
-    expect(toggle).toBeTruthy();
-    expect(toggle!.disabled).toBe(false);
-
-    toggle!.click();
-    await panel.updateComplete;
-    expect(setMarketingConsent).toHaveBeenCalledWith(true);
-  });
-
-  // Unaffected combination: no email, NOT Steam-primary → existing
-  // email-binding UI (magic link + Google), toggle stays omitted.
-  it("keeps the email-binding UI (no toggle) for a no-email, non-Steam user", async () => {
-    await setState(
-      makePlayer({
-        marketingConsent: { consented: "no_response", hasEmail: false },
-      }),
-      {
-        discord: {
-          id: "1",
-          avatar: null,
-          username: "player",
-          global_name: null,
-          discriminator: "0",
-        },
-      },
-    );
-
-    const text = panel.textContent ?? "";
-    expect(text).toContain("account_modal.marketing_no_email");
-    expect(text).not.toContain("account_modal.marketing_no_email_steam");
-
-    // No toggle at all in this branch — unchanged from before OPE-397.
-    expect(findSwitch()).toBeNull();
-    expect(panel.querySelector("input[type=email]")).toBeTruthy();
+    panel.remove();
   });
 });
 
@@ -229,7 +136,7 @@ describe("AccountSettingsPanel — privacy card (hide my level)", () => {
     expect(levelSwitch()).toBeNull();
   });
 
-  it("sits between the email-updates card and the delete card", async () => {
+  it("shows privacy before deletion without email marketing", async () => {
     await show(
       makePlayer({
         progress,
@@ -242,8 +149,8 @@ describe("AccountSettingsPanel — privacy card (hide my level)", () => {
     const marketing = text.indexOf("account_modal.marketing_title");
     const privacy = text.indexOf("account_modal.privacy_title");
     const del = text.indexOf("account_modal.delete_account_title");
-    expect(marketing).toBeGreaterThanOrEqual(0);
-    expect(privacy).toBeGreaterThan(marketing);
+    expect(marketing).toBe(-1);
+    expect(privacy).toBeGreaterThanOrEqual(0);
     expect(del).toBeGreaterThan(privacy);
     expect(text).toContain("account_modal.level_visibility_desc");
   });

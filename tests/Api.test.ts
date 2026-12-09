@@ -54,7 +54,7 @@ afterEach(() => {
   ClientEnv.reset();
 });
 
-describe("getApiBase localhost fallback", () => {
+describe("getApiBase local routing", () => {
   beforeEach(() => {
     localStorage.clear();
     // getAudience() now reads the audience from BOOTSTRAP_CONFIG, so the
@@ -62,11 +62,9 @@ describe("getApiBase localhost fallback", () => {
     setConfig("localhost");
   });
 
-  // API_DOMAIN is forced empty under vitest via the vite.config `define`, so this
-  // regression test exercises the fallback branch deterministically regardless of
-  // any API_DOMAIN in the host shell / CI.
-  it("falls back to http://localhost:8787 on localhost when apiHost is not set and API_DOMAIN is empty", () => {
-    expect(getApiBase()).toBe("http://localhost:8787");
+  it("uses the page's local API and ignores saved outside API hosts", () => {
+    localStorage.setItem("apiHost", "https://outside.example");
+    expect(getApiBase()).toBe(`${window.location.origin}/local-api`);
   });
 });
 
@@ -76,13 +74,13 @@ describe("getAudience / getApiBase from BOOTSTRAP_CONFIG", () => {
   it("returns the configured audience (desktop staging)", () => {
     setConfig("openfront.dev");
     expect(getAudience()).toBe("openfront.dev");
-    expect(getApiBase()).toBe("https://api.openfront.dev");
+    expect(getApiBase()).toBe(`${window.location.origin}/local-api`);
   });
 
   it("returns the configured audience (prod)", () => {
     setConfig("openfront.io");
     expect(getAudience()).toBe("openfront.io");
-    expect(getApiBase()).toBe("https://api.openfront.io");
+    expect(getApiBase()).toBe(`${window.location.origin}/local-api`);
   });
 });
 
@@ -390,7 +388,7 @@ describe("claimReward", () => {
       currency: { soft: 150, hard: 0 },
     });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("https://api.openfront.io/rewards/7/claim");
+    expect(url).toBe(`${window.location.origin}/local-api/rewards/7/claim`);
     expect(init.method).toBe("POST");
   });
 

@@ -1,4 +1,5 @@
 import { GameID } from "@openfront/engine-api/Schemas";
+import { GameEnv } from "@openfront/shared/configuration/Env";
 import {
   commitsMatch,
   isCommitLike,
@@ -196,6 +197,7 @@ export function resetServerList(): void {
  *   still asks for its site's list rather than a host nobody registers.
  */
 export function serverListSite(): string | undefined {
+  if (ClientEnv.env() === GameEnv.Dev) return undefined;
   if (isDesktopShell()) return ClientEnv.serverHost();
   return ClientEnv.siteHost() ?? window.location.host;
 }

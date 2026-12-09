@@ -53,7 +53,7 @@ describe("fetchFfaRankPosition", () => {
       globalPosition: 160,
     });
     const url = new URL(String(vi.mocked(fetch).mock.calls[0][0]));
-    expect(url.pathname).toBe("/users/@me/ffa_rank_position");
+    expect(url.pathname).toBe("/local-api/users/@me/ffa_rank_position");
   });
 
   it("has no numbers when the board doesn't list them", async () => {
@@ -99,7 +99,7 @@ describe("fetchFfaRankLeaderboard", () => {
     const result = await fetchFfaRankLeaderboard("diamond", 2);
 
     const url = new URL(String(vi.mocked(fetch).mock.calls[0][0]));
-    expect(url.pathname).toBe("/leaderboard/ranked/ffa/diamond");
+    expect(url.pathname).toBe("/local-api/leaderboard/ranked/ffa/diamond");
     expect(url.searchParams.get("page")).toBe("2");
     expect(result).toEqual({ players: [expect.objectContaining(entry)] });
   });
@@ -132,7 +132,7 @@ describe("fetchFfaAllRanksLeaderboard", () => {
       players: [expect.objectContaining(entry)],
     });
     const url = new URL(String(vi.mocked(fetch).mock.calls[0][0]));
-    expect(url.pathname).toBe("/leaderboard/ranked/ffa/all");
+    expect(url.pathname).toBe("/local-api/leaderboard/ranked/ffa/all");
     expect(url.searchParams.get("page")).toBe("3");
   });
 

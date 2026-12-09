@@ -4,8 +4,6 @@ docker-compose*
 .dockerignore
 .git
 .gitignore
-README.md
-LICENSE
 .vscode
 Makefile
 helm-charts
@@ -13,6 +11,14 @@ helm-charts
 .editorconfig
 .idea
 coverage*
+debug_tooling/
+static/
+out/
+dist/
+build/
+deploy/local/openfront-image.tar.gz
+*.log
+*.sqlite*
 tests/
 # The security module's own tests and git metadata (src/server/gatekeeper).
 src/server/gatekeeper/tests/

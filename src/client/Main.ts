@@ -1,13 +1,7 @@
 // First: before any component module fetches the catalog.
-import "./ExpectExperiments";
 import { GAME_ID_REGEX } from "@openfront/engine-api/Schemas";
-import {
-  clientAuth,
-  isRewardClaimable,
-  UserMeResponse,
-} from "@openfront/shared/ApiSchemas";
+import { UserMeResponse } from "@openfront/shared/ApiSchemas";
 import { assetUrl } from "@openfront/shared/AssetUrls";
-import { GameEnv } from "@openfront/shared/configuration/Env";
 import { EventBus } from "@openfront/shared/EventBus";
 import { toWireGameStartInfo } from "@openfront/shared/SharedUtil";
 import {
@@ -21,66 +15,19 @@ import {
 } from "@openfront/shared/WireSchemas";
 import { ClientEnv } from "src/client/ClientEnv";
 import { renderNavVersion } from "src/client/GameVersion";
-import { responseHasLinkedIdentity } from "./AccountIdentity";
-import { adGatekeeper } from "./AdGatekeeper";
-import { loadAdmiral, onAdmiralMeasured } from "./Admiral";
-import { wasAdmitted } from "./AdmittedLobbies";
-import {
-  getUserMe,
-  invalidateUserMe,
-  markMessageSeen,
-  markNoticeSeen,
-} from "./Api";
-import {
-  getDesktopSessionState,
-  reauthAfterPortalChange,
-  retrySteamSignIn,
-  userAuth,
-  type UserAuth,
-} from "./Auth";
-import {
-  bootInterruptsAllowed,
-  CLAIM_PROMPT_KEY,
-  claimPromptDue,
-  claimPromptStringsReady,
-  giftEndingStringsReady,
-  joinOwnsInFlightFlag,
-  lapseShownAfterDispatch,
-  nextBootInterrupt,
-  parseClaimPromptStore,
-  renewalPushedDueThisLaunch,
-  renewalPushedOf,
-  renewalPushedStringsReady,
-  promotionsPromptDueThisLaunch,
-  reportThanksDueThisLaunch,
-  reportThanksStringsReady,
-  runBootInterrupt,
-  steamGrantStringsReady,
-} from "./BootInterrupts";
+import { getUserMe, invalidateUserMe } from "./Api";
+import { getDesktopSessionState, retrySteamSignIn, userAuth } from "./Auth";
+import { joinOwnsInFlightFlag } from "./BootInterrupts";
 import type { JoinLobbyResult } from "./ClientGameRunner";
-import {
-  broadcastFreshUserMe,
-  fetchCosmetics,
-  getPlayerCosmeticsRefs,
-  handlePurchaseReturn,
-  subscriptionTier,
-  translateCosmetic,
-} from "./Cosmetics";
-import {
-  consumeCreatorCodePath,
-  resumePendingCreatorCode,
-} from "./CreatorCode";
-import { crowdControl } from "./crowdcontrol/CrowdControlService";
+import { getPlayerCosmeticsRefs } from "./Cosmetics";
 import { desktopPresence, type PresencePayload } from "./DesktopPresence";
 import { subscribeDesktopSessionRecovery } from "./DesktopSessionRecovery";
 import {
   desktopUpdate,
-  getDesktopUpdateState,
   isDesktopShell,
   isSteamShell,
   type DesktopUpdateState,
 } from "./DesktopShell";
-import "./FeaturedStream";
 import {
   claimGameClientReload,
   loadGameClient,
@@ -88,16 +35,12 @@ import {
 } from "./GameClientLoader";
 import {
   GameModeSelector,
-  joinIsGateable,
   reportMultiplayerRefusal,
   shouldBlockJoin,
 } from "./GameModeSelector";
 import { gamePortal } from "./GamePortal";
 import { GameStartingModal } from "./GameStartingModal";
-import { reportStalePages } from "./GraphicsCrashMarker";
-import { syncHashedEmail } from "./HashedEmail";
 import type { HelpModal } from "./HelpModal";
-import "./HomepagePromos";
 import type { HostLobbyModal as HostPrivateLobbyModal } from "./HostLobbyModal";
 import { applyHudOpacity } from "./HudOpacity";
 import { applyHudScale } from "./HudScale";
@@ -124,8 +67,7 @@ import { modalRouter } from "./ModalRouter";
 import { updateAccountNavButton } from "./NavAccountButton";
 import { initNavigation } from "./Navigation";
 import { capturePagePin } from "./PagePin";
-import { setPurchaseAccountRefresh, watchPlayPurchases } from "./Payments";
-import { fallbackPlayerName, LAPSE_NOTICE_KEY } from "./PlayerName";
+import { fallbackPlayerName } from "./PlayerName";
 import { updatePortalNavButton } from "./PortalAccountButton";
 import { shouldStartPortalTutorial } from "./PortalTutorial";
 import {
@@ -133,8 +75,6 @@ import {
   presenceLobbyId,
   withGroupToken,
 } from "./PresenceGroup";
-import { fetchMyGameXp, fetchProgressionConfig } from "./ProgressionApi";
-import { startProvisionalProgress } from "./ProvisionalProgress";
 import { consumeRequeueUrl } from "./RequeueUrl";
 import type { RewardsModal } from "./RewardsModal";
 import {
@@ -144,46 +84,9 @@ import {
   startServerListPolling,
 } from "./ServerList";
 import type { SinglePlayerModal } from "./SinglePlayerModal";
-import {
-  giftEndingDue,
-  paidFactsOf,
-  parseSteamGrantStore,
-  recordSteamGrant,
-  STEAM_GRANT_NOTICE_KEY,
-  steamGrantEndedDue,
-  steamGrantWelcomeDue,
-} from "./SteamGrantNotices";
-import { steamHandoffMode } from "./SteamHandoff";
-import type { SteamHandoffModal } from "./SteamHandoffModal";
-import {
-  isSteamLinkHash,
-  parseSteamLinkToken,
-  resumePendingSteamLink,
-  type PendingLinkModal,
-} from "./SteamLink";
-import type { SteamLinkModal } from "./SteamLinkModal";
-import { steamNoticeDue, steamNoticeStringsReady } from "./SteamNotices";
 import { steamSDK } from "./SteamSDK";
-import type { StoreModal } from "./Store";
-import { initTelemetry } from "./Telemetry";
-import type { TokenLoginModal } from "./TokenLoginModal";
-import {
-  clearTurnstilePass,
-  hasValidTurnstilePass,
-  readTurnstilePassTimestamp,
-  recordTurnstilePass,
-} from "./TurnstilePass";
-import {
-  requestTurnstileToken,
-  resolveTurnstileToken,
-  TURNSTILE_LOAD_FAILED_CODE,
-  TurnstileError,
-  type TurnstileApi,
-  type TurnstileToken,
-} from "./TurnstileToken";
 // Before the first userMeResponse, for the modals that load after it.
 import "./UserMeBroadcast";
-import { loadExperiments } from "./Experiments";
 import { classicReplayHref } from "./replay/ReplayEntry";
 import { parseReplayViewerHash } from "./replay/ReplayViewerRoute";
 import type { ScenarioEditor } from "./scenario/ScenarioEditor";
@@ -192,16 +95,10 @@ import { tabAttention } from "./TabAttention";
 // The UsernameInput class is used as a type; retain this for registration.
 // oxlint-disable-next-line import/no-duplicates -- Required custom-element registration.
 import "./UsernameInput";
-import {
-  promotionsPromptDue,
-  promotionsPromptStringsReady,
-} from "./Promotions";
 import { UsernameInput } from "./UsernameInput";
 import { UserSettings } from "./UserSettings";
 import "./components/BannedModal";
 import "./components/DesktopStatusBar";
-import "./components/MarketingConsentToast";
-import "./components/PurchaseNudgeModal";
 import {
   installCtrlWheelZoomBlocker,
   installDoubleTapZoomBlocker,
@@ -239,7 +136,6 @@ type RampUserProfile = { format: "UUP1"; heid: { sha256: string } };
 
 declare global {
   interface Window {
-    turnstile?: TurnstileApi;
     adsEnabled: boolean;
     gtag?: (...args: any[]) => void;
     PageOS: {
@@ -382,27 +278,10 @@ class Client {
     } as unknown as JoinLobbyModal;
   }
 
-  private gameModeSelector: GameModeSelector;
-  private userSettings: UserSettings = new UserSettings();
-  private storeModal: StoreModal;
-  private tokenLoginModal: TokenLoginModal;
   private matchmakingModal: MatchmakingModal;
   private rewardsModal: RewardsModal;
-  private steamLinkModal: SteamLinkModal;
-  private steamHandoffModal: SteamHandoffModal | null = null;
-  // The Steam link modal loads on demand (see LazyModals), so it's opened
-  // through this, which loads it first.
-  private readonly steamLink: PendingLinkModal = {
-    openWithToken: async (token) => {
-      await loadModal("steam-link-modal");
-      await this.steamLinkModal?.openWithToken(token);
-    },
-    openForCodeEntry: async () => {
-      await loadModal("steam-link-modal");
-      await this.steamLinkModal?.openForCodeEntry();
-    },
-  };
-  private steamHandoffDeclinedFor: string | null = null;
+  private gameModeSelector: GameModeSelector;
+  private userSettings: UserSettings = new UserSettings();
   private mostRecentJoinEvent: number;
   // A join the player has committed to but that has not reached a lobbyHandle
   // yet. `lobbyHandle` alone does not cover this: a public-lobby join awaits
@@ -446,8 +325,6 @@ class Client {
   // GroupTokenTracker for why a repeat must not re-emit.
   private readonly presenceGroup = new GroupTokenTracker();
 
-  private turnstileTokenPromise: Promise<TurnstileToken> | null = null;
-
   async initialize(): Promise<void> {
     // FIRST, ahead of consumeCreatorCodePath() and of handleUrl() below --
     // ahead of every history write this client performs. A page served under
@@ -480,7 +357,6 @@ class Client {
     // this against handleUrl() (which used to stash the code) risked
     // consuming an empty stash before the code was ever written, losing the
     // prefill for an already-signed-in visitor hitting /c/CODE directly.
-    consumeCreatorCodePath();
 
     // One mixer for the page: the menu theme here and the SoundManager a game
     // creates later both route through it, so the volume sliders reach both.
@@ -513,25 +389,6 @@ class Client {
       (err) => console.error("Menu audio failed to load:", err),
     );
 
-    // Snapshot the lapse-notice marker SYNCHRONOUSLY, before the first await.
-    //
-    // Reading it inside onUserMe is too late, and not by a little.
-    // <username-input> calls getUserMe() from connectedCallback, ahead of the
-    // auth-gated call below, and both share the one in-flight promise — so its
-    // .then runs first, announceLapse writes the marker and opens its alert,
-    // and by the time onUserMe looks the answer is always "already shown". The
-    // rewards popup would then stack on top of the lapse alert, which is the
-    // exact collision the sequencer exists to prevent.
-    //
-    // Re-taken by snapshotLapseMarker() at the top of every path that can
-    // re-run onUserMe, again before that path's own await.
-    let lapseMarker = localStorage.getItem(LAPSE_NOTICE_KEY);
-    const snapshotLapseMarker = () => {
-      lapseMarker = localStorage.getItem(LAPSE_NOTICE_KEY);
-    };
-
-    void gamePortal.maybeInit();
-
     // Every exit from a game (win screen, in-game quit, popstate) navigates to
     // "/" and re-runs this, so announcing the menu here also covers "returned
     // to the menu" without hooking each of those paths.
@@ -540,10 +397,6 @@ class Client {
     // Register modals with the URL router. Lobby modals (join/host) and
     // matchmaking are intentionally omitted — they own their own URL state
     // (path-based) or none at all.
-    modalRouter.register("store", {
-      tag: "store-modal",
-      pageId: "page-item-store",
-    });
     modalRouter.register("settings", {
       tag: "user-setting",
       pageId: "page-settings",
@@ -552,11 +405,6 @@ class Client {
       tag: "leaderboard-modal",
       pageId: "page-leaderboard",
     });
-    modalRouter.register("scenarios", {
-      tag: "scenario-browser-modal",
-      pageId: "page-scenarios",
-    });
-    modalRouter.register("clan", { tag: "clan-modal", pageId: "page-clan" });
     modalRouter.register("account", {
       tag: "account-modal",
       pageId: "page-account",
@@ -564,7 +412,6 @@ class Client {
     // Profile-menu modals: popup style, so no pageId.
     modalRouter.register("account-settings", { tag: "account-settings-modal" });
     modalRouter.register("change-username", { tag: "change-username-modal" });
-    modalRouter.register("subscription", { tag: "subscription-modal" });
     modalRouter.register("stats", {
       tag: "game-stats-modal",
       pageId: "page-stats",
@@ -608,51 +455,6 @@ class Client {
     // never waits on a fetch (docs/MultiServer.md, "Server list v2"). It
     // never throws and keeps itself alive with a heartbeat afterwards.
     startServerListPolling();
-
-    // Prefetch turnstile token so it is available when the user joins a lobby.
-    // Steam has no Turnstile script and is server-side exempt (a
-    // provider="steam" JWT, see planJoinVerify), so skip it — otherwise
-    // getTurnstileToken() throws "Failed to load Turnstile script" after its
-    // load wait. Not every shell: the Android app has no Steam session, so the
-    // server wants a token from it like any browser. Also skip on the
-    // versioned replay shells: the replay host may not be on the Turnstile
-    // site key's domain allowlist, so rendering the widget there just fails —
-    // and replays never send a token anyway (see getTurnstileToken below).
-    // Also skip for returning accounts that already hold a valid 6h pass hint.
-    this.turnstileTokenPromise = null;
-    if (
-      !isSteamShell() &&
-      !isReplayShellHost(window.location.hostname) &&
-      !this.gamePortal.isOnGamePortal()
-    ) {
-      void userAuth()
-        .then((auth) => {
-          if (
-            auth !== false &&
-            clientAuth(auth.claims) === "account" &&
-            hasValidTurnstilePass(auth.claims.sub)
-          ) {
-            return;
-          }
-          if (
-            this.turnstileTokenPromise === null &&
-            !this.joinInFlight &&
-            this.lobbyHandle === null
-          ) {
-            const prefetch = getTurnstileToken(undefined, {
-              abortOnInteractive: true,
-            });
-            // A prefetch that fails is not an error anyone has asked about yet:
-            // the join path drops it and fetches once more (see getTurnstileToken
-            // below), and only that attempt alerts. Mark it handled here so a
-            // boot-time rejection nobody is awaiting yet does not surface as an
-            // unhandled one.
-            prefetch.catch(() => {});
-            this.turnstileTokenPromise = prefetch;
-          }
-        })
-        .catch(() => {});
-    }
 
     // Wait for components to render before setting version
     await customElements.whenDefined("mobile-nav-bar");
@@ -830,23 +632,6 @@ class Client {
       startSolo((m) => m.startSoloWithGuide()),
     );
 
-    this.storeModal = document.getElementById("page-item-store") as StoreModal;
-
-    window.addEventListener("showPage", (e: any) => {
-      if (typeof e?.detail === "string" && e.detail === "page-play") {
-        setTimeout(() => {
-          this.refreshStore();
-        }, 50);
-      }
-    });
-
-    this.tokenLoginModal = document.querySelector(
-      "token-login",
-    ) as TokenLoginModal;
-    if (!this.tokenLoginModal) {
-      console.warn("Token login modal element not found");
-    }
-
     this.matchmakingModal = document.querySelector(
       "matchmaking-modal",
     ) as MatchmakingModal;
@@ -858,15 +643,6 @@ class Client {
     if (!this.rewardsModal) {
       console.warn("Rewards modal element not found");
     }
-
-    this.steamLinkModal = document.querySelector(
-      "steam-link-modal",
-    ) as SteamLinkModal;
-    if (!this.steamLinkModal) {
-      console.warn("Steam link modal element not found");
-    }
-
-    this.steamHandoffModal = document.querySelector("steam-handoff-modal");
 
     // Assigned before the userAuth() await below, which can take seconds (on
     // Poki it waits on the SDK): the join-lobby listener is already live, and
@@ -896,281 +672,15 @@ class Client {
       });
     }
 
-    // The XP of games the player died in, still waiting to be scored, shown
-    // provisionally on their level until they are. Listening before the
-    // first userMeResponse below.
-    startProvisionalProgress({
-      fetchXp: (gameId) => fetchMyGameXp(gameId),
-      loadConfig: fetchProgressionConfig,
-      refreshUserMe: broadcastFreshUserMe,
-    });
-    setPurchaseAccountRefresh(broadcastFreshUserMe);
-    crowdControl().resume();
-    // Before the first userMeResponse below, which starts the first drain.
-    watchPlayPurchases();
-
     const onUserMe = async (userMeResponse: UserMeResponse | false) => {
-      if (gamePortal.isOnGamePortal()) {
-        void updatePortalNavButton();
-      } else {
-        updateAccountNavButton(userMeResponse);
-      }
-      const isAdFree =
-        userMeResponse !== false && userMeResponse.player?.adfree === true;
-      window.adsEnabled =
-        !isAdFree && !gamePortal.isOnGamePortal() && !isDesktopShell();
-      syncHashedEmail(userMeResponse, window.adsEnabled).catch((e) =>
-        console.warn("Hashed email sync failed", e),
+      window.adsEnabled = false;
+      updateAccountNavButton(userMeResponse);
+      document.dispatchEvent(
+        new CustomEvent("userMeResponse", {
+          detail: userMeResponse,
+          bubbles: true,
+        }),
       );
-      // Ad-eligible users only: paid/adfree users must never load Admiral (its
-      // adblock popup fires autonomously once the payload runs). Start watching
-      // adblock state; once a blocker is ever detected the in-game ad is
-      // suppressed forever (persisted) — those users are highly ad-sensitive.
-      if (window.adsEnabled) {
-        loadAdmiral();
-        // Admiral's read is more reliable than our DOM bait, so use it as a
-        // fast initial signal. A blocker that whitelists this site still shows
-        // ads, so "blocked" means adblocking AND not whitelisted.
-        onAdmiralMeasured((res) => {
-          adGatekeeper.seed(
-            res.adblocking === true && res.whitelisted !== true,
-          );
-        });
-        adGatekeeper.start();
-      }
-      // Before the dispatch: <username-input> reads this store when it picks
-      // the lapse notice's wording, and the record has to be current by then.
-      const grantStoreBefore = parseSteamGrantStore(
-        localStorage.getItem(STEAM_GRANT_NOTICE_KEY),
-      );
-      const grantStore = recordSteamGrant(
-        grantStoreBefore,
-        userMeResponse,
-        Date.now(),
-      );
-      if (grantStore !== grantStoreBefore) {
-        localStorage.setItem(
-          STEAM_GRANT_NOTICE_KEY,
-          JSON.stringify(grantStore),
-        );
-      }
-      // Snapshot in, dispatch and comparison inside — see
-      // lapseShownAfterDispatch for why the snapshot cannot be read there.
-      const lapseShown = lapseShownAfterDispatch(
-        userMeResponse,
-        lapseMarker,
-        () =>
-          document.dispatchEvent(
-            new CustomEvent("userMeResponse", {
-              detail: userMeResponse,
-              bubbles: true,
-              cancelable: true,
-            }),
-          ),
-        () => localStorage.getItem(LAPSE_NOTICE_KEY),
-      );
-      // Re-read, not `grantStore`: a lapse notice that carried the grant
-      // sign-off marked it shown from inside the dispatch above.
-      const grantStoreAfterDispatch = parseSteamGrantStore(
-        localStorage.getItem(STEAM_GRANT_NOTICE_KEY),
-      );
-
-      if (userMeResponse !== false) {
-        console.log(
-          `Your player ID is ${userMeResponse.player.publicId}\n` +
-            "Sharing this ID will allow others to view your game history and stats.",
-        );
-
-        // Resume a Steam-link flow that was interrupted by a login redirect
-        // (Discord/Google OAuth, magic link): the modal stashed either a
-        // token or a bare code-entry intent and sent the player to log in
-        // via #modal=account, so a login redirect commonly lands back there
-        // rather than on a clean "/" — this must NOT be gated on
-        // cleanHomepage below. Only resume once login is confirmed:
-        // resumePendingSteamLink() consumes the stash on read, so a
-        // speculative call while logged out would burn an entry that a
-        // *later* successful login should still get to resume.
-        //
-        // The response is passed in rather than the check being made here:
-        // the enclosing `userMeResponse !== false` is NOT that confirmation,
-        // because a guest account satisfies it (POST /auth/refresh mints one
-        // for any visitor). resumePendingSteamLink owns the real predicate,
-        // next to the consumption it protects — see its comment.
-        if (resumePendingSteamLink(userMeResponse, this.steamLink)) {
-          return;
-        }
-
-        // Resume a creator-code binding flow interrupted by the same kind of
-        // login redirect (see CreatorCode.ts's stash comment) -- also not
-        // gated on cleanHomepage below, for the same reason as steam-link
-        // above: the /c/CODE deep link's stash routinely lands back on
-        // #modal=account (or wherever the login round-trip returns to)
-        // rather than a clean "/".
-        if (
-          resumePendingCreatorCode((code) => {
-            window.location.hash = `modal=account&creatorCode=${encodeURIComponent(code)}`;
-          })
-        ) {
-          return;
-        }
-
-        // Popups below only on a clean homepage load, never over a deep link
-        // (join URL, #modal=..., #purchase-completed, ...) and never over a
-        // lobby the player has already committed to. The lobby guard matters
-        // because a /users/@me landing between the click and the handshake
-        // still sees a pristine URL — the join only rewrites it once
-        // lobbyHandle.join resolves — so without it the confirm opens on top
-        // of a game that is starting.
-        const cleanHomepage = bootInterruptsAllowed(
-          window.location,
-          isDesktopShell(),
-          { joinInFlight: this.joinInFlight, lobbyHandle: this.lobbyHandle },
-          getDesktopUpdateState(),
-        );
-
-        // One interrupt per boot, chosen by the ordering in BootInterrupts —
-        // not by which branch happens to be written first here.
-        const { usernameStatus, username, usernameBase, publicId } =
-          userMeResponse.player;
-        const rewards = userMeResponse.player.rewards ?? [];
-        const claimStore = parseClaimPromptStore(
-          localStorage.getItem(CLAIM_PROMPT_KEY),
-        );
-        const steamNotice = steamNoticeDue(
-          userMeResponse,
-          isSteamShell(),
-          Date.now(),
-        );
-        const paid = paidFactsOf(userMeResponse);
-        const interrupt = nextBootInterrupt({
-          cleanHomepage,
-          usernameStatus,
-          username,
-          usernameBase,
-          lapseNoticeDue: lapseShown,
-          grantWelcomeDue: steamGrantWelcomeDue(
-            grantStoreAfterDispatch,
-            userMeResponse,
-            Date.now(),
-          ),
-          grantEndedDue: steamGrantEndedDue(
-            grantStoreAfterDispatch,
-            userMeResponse,
-            Date.now(),
-          ),
-          grantStringsReady: steamGrantStringsReady(translateText),
-          giftEndingDue: giftEndingDue(
-            grantStoreAfterDispatch,
-            userMeResponse,
-            Date.now(),
-          ),
-          giftEndingStringsReady: giftEndingStringsReady(translateText),
-          renewalPushedDue: renewalPushedDueThisLaunch(userMeResponse),
-          renewalPushedStringsReady: renewalPushedStringsReady(translateText),
-          steamNotice,
-          steamNoticeStringsReady: steamNoticeStringsReady(translateText),
-          // Held rewards can't be claimed yet: on their own they'd open the
-          // popup every boot with nothing to do.
-          rewardCount: rewards.filter(isRewardClaimable).length,
-          claimPromptDue: claimPromptDue(claimStore, Date.now(), publicId),
-          claimStringsReady: claimPromptStringsReady(translateText),
-          // Not every caller's response went through the schema default.
-          reportThanksDue: reportThanksDueThisLaunch(
-            userMeResponse.pendingMessages ?? [],
-            publicId,
-          ),
-          reportThanksStringsReady: reportThanksStringsReady(translateText),
-          promotionsPromptDue: promotionsPromptDueThisLaunch(
-            promotionsPromptDue(this.userSettings, isSteamShell()),
-          ),
-          promotionsPromptStringsReady:
-            promotionsPromptStringsReady(translateText),
-        });
-        // Only the payer's welcome names a daily amount, so only it waits on
-        // the catalog.
-        const catalog =
-          interrupt === "grant-welcome" && paid !== null
-            ? await fetchCosmetics()
-            : null;
-        // A join or a deep link can land while the catalog loads.
-        if (
-          interrupt === "grant-welcome" &&
-          paid !== null &&
-          !bootInterruptsAllowed(
-            window.location,
-            isDesktopShell(),
-            { joinInFlight: this.joinInFlight, lobbyHandle: this.lobbyHandle },
-            getDesktopUpdateState(),
-          )
-        ) {
-          return;
-        }
-        await runBootInterrupt(
-          interrupt,
-          {
-            claimStore,
-            grantStore: grantStoreAfterDispatch,
-            publicId,
-            steamNotice,
-            paid,
-            renewalPushed: renewalPushedOf(userMeResponse),
-          },
-          {
-            translate: translateText,
-            confirm: (body, heading, confirmText, cancelText) =>
-              showInGameConfirm(body, {
-                heading,
-                // The dialog offers "danger" and "warning" only, and neither
-                // of these is a danger.
-                variant: "warning",
-                confirmText,
-                ...(cancelText !== undefined ? { cancelText } : {}),
-              }),
-            alert: async (body, heading) => {
-              await showInGameAlert(body, { heading });
-            },
-            tierName: (tier) => translateCosmetic("subscriptions", tier),
-            dailyPlutonium: (tier) =>
-              subscriptionTier(catalog, tier)?.dailyHardCurrency ?? null,
-            navigate: (hash) => {
-              window.location.hash = hash;
-            },
-            openRewards: () => {
-              // Signed in as for trustRequiredDialog: a linked identity, or a
-              // portal sign-in (only the SDK knows that one).
-              void (async () => {
-                const signedIn =
-                  responseHasLinkedIdentity(userMeResponse) ||
-                  (gamePortal.isOnGamePortal() &&
-                    (await gamePortal.getUserProfile()) !== null);
-                whenModalLoaded("rewards-modal", () =>
-                  this.rewardsModal?.openWithRewards(rewards, signedIn),
-                );
-              })();
-            },
-            storeClaimPrompt: (store) =>
-              localStorage.setItem(CLAIM_PROMPT_KEY, JSON.stringify(store)),
-            updateSteamGrant: (update) =>
-              localStorage.setItem(
-                STEAM_GRANT_NOTICE_KEY,
-                JSON.stringify(
-                  update(
-                    parseSteamGrantStore(
-                      localStorage.getItem(STEAM_GRANT_NOTICE_KEY),
-                    ),
-                  ),
-                ),
-              ),
-            markNoticeSeen: (notice) => void markNoticeSeen(notice),
-            markMessageSeen: (kind) => void markMessageSeen(kind),
-            markPromotionsPromptSeen: () =>
-              this.userSettings.markPromotionsPromptSeen(),
-            setHidePromotions: (hide) =>
-              this.userSettings.setHideSaleBanners(hide),
-            now: () => Date.now(),
-          },
-        );
-      }
     };
 
     // A profile request issued before a logout can still be in flight when the
@@ -1193,7 +703,6 @@ class Client {
     // components listening for userMeResponse.
     document.addEventListener("session-cleared", () => {
       authGeneration++;
-      snapshotLapseMarker();
       void onUserMe(false);
     });
 
@@ -1201,7 +710,6 @@ class Client {
     // Retry while startup is still waiting for its first session.
     subscribeDesktopSessionRecovery(async () => {
       invalidateUserMe();
-      snapshotLapseMarker();
       const generation = ++authGeneration;
       const result = await retrySteamSignIn();
       applyUserMe(generation)(result === false ? false : await getUserMe());
@@ -1211,7 +719,6 @@ class Client {
     const initialAuth = await userAuth();
     // The player's store experiment groups, in parallel with the profile.
     // Signed out (or on Steam) this settles at once with no request.
-    void loadExperiments().catch(() => undefined);
     if (initialAuth === false) {
       // Not logged in: apply the signed-out profile directly.
       applyUserMe(initialAuthGeneration)(false);
@@ -1220,17 +727,10 @@ class Client {
       void getUserMe().then(applyUserMe(initialAuthGeneration));
     }
 
-    // Re-run auth when the player signs into their portal account mid-session.
-    // Logout reloads the page, so only login needs handling here.
-    void gamePortal.addAuthListener(() => {
+    document.addEventListener("local-account-signed-in", () => {
       invalidateUserMe();
-      snapshotLapseMarker();
-      const generation = authGeneration;
-      void reauthAfterPortalChange().then((result) =>
-        result === false
-          ? applyUserMe(generation)(false)
-          : getUserMe().then(applyUserMe(generation)),
-      );
+      const generation = ++authGeneration;
+      void getUserMe().then(applyUserMe(generation));
     });
 
     // Subscribe to the bridge directly rather than to the status bar's
@@ -1661,23 +1161,10 @@ class Client {
       }
     });
 
-    const strip = () =>
-      history.replaceState(
-        null,
-        "",
-        window.location.pathname + window.location.search,
-      );
-
-    const alertAndStrip = (message: string) => {
-      void showInGameAlert(message);
-      strip();
-    };
-
     const hash = window.location.hash;
 
     // Decode the hash first to handle encoded characters
     const decodedHash = decodeURIComponent(hash);
-    const params = new URLSearchParams(decodedHash.split("?")[1] || "");
 
     // The replay viewer takes over the page (loaded on demand).
     const replayViewerID = parseReplayViewerHash(hash);
@@ -1689,68 +1176,6 @@ class Client {
     const scenarioEditor = parseScenarioEditorHash(hash);
     if (scenarioEditor !== null) {
       await this.openScenarioEditor(scenarioEditor.draft);
-      return;
-    }
-
-    // The `/c/<code>` share-link path is stashed (and stripped) by
-    // consumeCreatorCodePath() at the very start of initialize(), before this
-    // method is ever scheduled -- see the comment there for why that has to
-    // run ahead of userAuth()/getUserMe() rather than here.
-
-    // Handle different hash sections
-    if (decodedHash.startsWith("#purchase-completed")) {
-      handlePurchaseReturn(params, {
-        strip,
-        alertAndStrip,
-        alert: (message: string) => showInGameAlert(message),
-        openTokenLogin: (token) =>
-          whenModalLoaded("token-login", () =>
-            this.tokenLoginModal.openWithToken(token),
-          ),
-        refreshStore: () => this.refreshStore(),
-        reload: () => window.location.reload(),
-      });
-      return;
-    }
-
-    if (decodedHash.startsWith("#token-login")) {
-      const token = params.get("token-login");
-
-      if (!token) {
-        alertAndStrip(translateText("error_modal.login_failed"));
-        return;
-      }
-
-      strip();
-      whenModalLoaded("token-login", () =>
-        this.tokenLoginModal.openWithToken(token),
-      );
-      return;
-    }
-
-    // The desktop Electron shell's account-linking gate opens the browser
-    // here (see SteamLink.ts for the full handoff). Checked against the raw
-    // hash, not decodedHash — parseSteamLinkToken's prefix match is exact
-    // and the token itself is opaque, so no decoding is needed or expected.
-    const steamLinkToken = parseSteamLinkToken(hash);
-    if (steamLinkToken) {
-      // Only the token form: the desktop gate opened it in this browser, so
-      // the Steam build is on this machine. A typed code can come from a phone.
-      this.userSettings.markSteamBuildSeen();
-      strip();
-      void this.steamLink.openWithToken(steamLinkToken);
-      return;
-    }
-
-    // Fallback: the gate's browser handoff itself can fail (wrong default
-    // browser, an odd Linux setup, Steam's overlay browser), in which case it
-    // shows an 8-character code instead and tells the player to enter it on
-    // the website. There's no token in that case, so parseSteamLinkToken
-    // above returns null — this is the bare `#steam-link` hash the code path
-    // lands on instead (see SteamLink.ts's isSteamLinkHash).
-    if (isSteamLinkHash(hash)) {
-      strip();
-      void this.steamLink.openForCodeEntry();
       return;
     }
 
@@ -1777,26 +1202,6 @@ class Client {
     const lobbyId =
       pathMatch && GAME_ID_REGEX.test(pathMatch[1]) ? pathMatch[1] : null;
     if (lobbyId) {
-      const handoff =
-        this.steamHandoffDeclinedFor === lobbyId
-          ? "none"
-          : steamHandoffMode(this.userSettings, window.location.search);
-      if (handoff !== "none" && this.steamHandoffModal !== null) {
-        const modal = this.steamHandoffModal;
-        const decline = () => {
-          this.steamHandoffDeclinedFor = lobbyId;
-          void this.handleUrl();
-        };
-        loadModal("steam-handoff-modal").then(
-          () => modal.offer(lobbyId, handoff, decline),
-          (err) => {
-            // Join in the browser rather than leave the link doing nothing.
-            console.error("steam-handoff-modal failed to load:", err);
-            decline();
-          },
-        );
-        return;
-      }
       // Joining needs the API's server list (multi-server v2): the id's
       // letter names the game's server there. No version check: joining an
       // existing game is not starting something new, and the id's letter
@@ -1851,16 +1256,6 @@ class Client {
     if (modalRouter.routeFromHash()) {
       return;
     }
-    if (decodedHash.startsWith("#affiliate=")) {
-      const affiliateCode = decodedHash.replace("#affiliate=", "");
-      strip();
-      if (affiliateCode) {
-        loadModal("store-modal").then(
-          () => this.storeModal?.open({ affiliateCode }),
-          (err) => console.error("store-modal failed to load:", err),
-        );
-      }
-    }
     if (decodedHash.startsWith("#refresh")) {
       window.location.href = homeHref();
     }
@@ -1895,12 +1290,6 @@ class Client {
     return customElements.get("matchmaking-modal")
       ? this.matchmakingModal
       : null;
-  }
-
-  private refreshStore(): void {
-    // The store loads on demand (see LazyModals); until it has, there's
-    // nothing to refresh.
-    if (customElements.get("store-modal")) void this.storeModal?.refresh();
   }
 
   // True (and drops it from the URL) when the URL carries ?<name>.
@@ -2226,17 +1615,6 @@ class Client {
     }
 
     try {
-      // Dismissing a managed challenge is a cancelled join: close the lobby
-      // modals without a second leave and without an error dialog.
-      const cancelJoin = () => this.cleanupFailedJoin(event);
-      const turnstileToken = await this.getTurnstileToken(
-        lobby,
-        auth,
-        joinAbort.signal,
-        cancelJoin,
-      );
-      if (joinAbort.signal.aborted) return;
-
       const userSettings = new UserSettings();
       const aliasStorageKey = `openfront:anonAlias:${lobby.gameID}`;
       const resolveJoinName = (isAnonymized: boolean) => {
@@ -2293,40 +1671,11 @@ class Client {
 
       if (this.mostRecentJoinEvent !== event.timeStamp) return;
 
-      const passPersistentId =
-        auth !== false &&
-        clientAuth(auth.claims) === "account" &&
-        ClientEnv.env() !== GameEnv.Dev &&
-        !isSteamShell() &&
-        joinIsGateable(lobby) &&
-        !wasAdmitted(lobby.gameID)
-          ? auth.claims.sub
-          : null;
-      const attemptPassTimestamp =
-        passPersistentId !== null
-          ? (readTurnstilePassTimestamp(passPersistentId) ?? Date.now())
-          : undefined;
-
       const newLobbyHandle = joinLobby(this.eventBus, {
         gameID: lobby.gameID,
         cosmetics,
         anonymize,
-        turnstileToken,
-        ...(passPersistentId !== null
-          ? {
-              onTurnstileTokenAdmitted: () =>
-                recordTurnstilePass(passPersistentId),
-              refreshTurnstileToken: (signal?: AbortSignal) => {
-                clearTurnstilePass(passPersistentId, attemptPassTimestamp);
-                return resolveTurnstileToken({
-                  prefetch: null,
-                  requestFresh: freshTurnstileRequester(cancelJoin),
-                  signal,
-                  forceFresh: true,
-                });
-              },
-            }
-          : {}),
+        turnstileToken: null,
         playerName: resolvedName.name,
         playerClanTag: this.usernameInput?.getClanTag() ?? null,
         clanTagCheck: this.usernameInput?.getClanCheck(),
@@ -2368,7 +1717,7 @@ class Client {
       if (menuGone) setInGameSignal(false);
       this.menuGoneForJoin = false;
       this.cleanupFailedJoin(event);
-      if (!(error instanceof TurnstileError)) {
+      {
         void showInGameAlert(
           translateText("error_modal.game_client_failed"),
         ).then(() => {
@@ -2381,8 +1730,6 @@ class Client {
             exitGame();
           }
         });
-      } else if (menuGone) {
-        exitGame();
       }
       return;
     }
@@ -2685,8 +2032,8 @@ class Client {
     if (this.loadedJoinModal()?.isOpen()) {
       this.joinModal.close();
       if (
-        event?.detail.cause === "full-lobby" ||
-        event?.detail.cause === "game-started"
+        event?.detail?.cause === "full-lobby" ||
+        event?.detail?.cause === "game-started"
       ) {
         window.dispatchEvent(
           new CustomEvent("show-message", {
@@ -2760,60 +2107,12 @@ class Client {
       this.eventBus.emit(new SendUpdateGameConfigIntentEvent(config));
     }
   }
-
-  private async getTurnstileToken(
-    lobby: JoinLobbyEvent,
-    auth: UserAuth,
-    signal?: AbortSignal,
-    onCancel?: () => void,
-  ): Promise<string | null> {
-    if (signal?.aborted) return null;
-    if (
-      ClientEnv.env() === GameEnv.Dev ||
-      isSteamShell() ||
-      // Single-player and replays: no server to verify a token against (and
-      // on the CDN replay shells Turnstile cannot load at all). Shared with
-      // the desktop gate so the exemption has one definition.
-      !joinIsGateable(lobby) ||
-      // Rejoining a game the server already let this tab into.
-      wasAdmitted(lobby.gameID)
-    ) {
-      return null;
-    }
-
-    if (
-      auth !== false &&
-      clientAuth(auth.claims) === "account" &&
-      hasValidTurnstilePass(auth.claims.sub)
-    ) {
-      return null;
-    }
-
-    const prefetch = this.turnstileTokenPromise;
-    // Clear promise so a new token is fetched next time. Unconditional: a
-    // prefetch that rejected must not be waited on twice either.
-    this.turnstileTokenPromise = null;
-
-    return resolveTurnstileToken({
-      prefetch,
-      requestFresh: freshTurnstileRequester(onCancel),
-      signal: signal ?? this.activeJoinAbortController?.signal,
-      // Always request a new token on a portal.
-      forceFresh: this.gamePortal.isOnGamePortal(),
-      onError: (code) =>
-        void showInGameAlert(
-          translateText("error_modal.turnstile_error", { code: code ?? "" }),
-        ),
-    });
-  }
 }
 
 // Initialize the client when the DOM is loaded
 const bootstrap = () => {
   // First, so the error hooks are in place for everything below. No-op
   // without a collector URL (see Telemetry.ts); never awaited.
-  void initTelemetry();
-  void reportStalePages();
 
   // Prevent Safari's page-level pinch-zoom, which ignores `user-scalable=no`
   // on iOS and can softlock the HUD. See issue #2330.
@@ -2855,58 +2154,4 @@ if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", bootstrap);
 } else {
   bootstrap();
-}
-
-// Join-time requests may show a managed challenge. onCancel runs synchronously
-// when the player dismisses it, before the rejection reaches any awaiter.
-function freshTurnstileRequester(
-  onCancel?: () => void,
-): (signal?: AbortSignal) => Promise<TurnstileToken> {
-  return (signal) =>
-    getTurnstileToken(signal, {
-      onCancel,
-      cancelLabel: translateText("common.cancel"),
-      dialogLabel: translateText("error_modal.turnstile_challenge_label"),
-    });
-}
-
-async function getTurnstileToken(
-  signal?: AbortSignal,
-  managed: {
-    abortOnInteractive?: boolean;
-    onCancel?: () => void;
-    cancelLabel?: string;
-    dialogLabel?: string;
-  } = {},
-): Promise<TurnstileToken> {
-  // Wait for Turnstile script to load (handles slow connections)
-  let attempts = 0;
-  while (window.turnstile === undefined && attempts < 100) {
-    if (signal?.aborted) {
-      throw new DOMException("The operation was aborted", "AbortError");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    attempts++;
-  }
-
-  if (signal?.aborted) {
-    throw new DOMException("The operation was aborted", "AbortError");
-  }
-
-  const turnstile = window.turnstile;
-  if (turnstile === undefined) {
-    throw new TurnstileError(
-      TURNSTILE_LOAD_FAILED_CODE,
-      "Failed to load Turnstile script",
-    );
-  }
-
-  // The render/execute choreography (and why the callbacks go on render)
-  // lives in TurnstileToken.ts.
-  return requestTurnstileToken(turnstile, {
-    sitekey: ClientEnv.turnstileSiteKey(),
-    container: document.getElementById("turnstile-container") ?? document.body,
-    signal,
-    ...managed,
-  });
 }

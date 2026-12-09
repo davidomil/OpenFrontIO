@@ -32,6 +32,7 @@ vi.mock("../../src/client/DesktopPresence", () => ({
   },
 }));
 
+import * as Api from "../../src/client/Api";
 import { ClientEnv } from "../../src/client/ClientEnv";
 import type {
   GameConfigSettings,
@@ -575,5 +576,54 @@ describe("HostLobbyModal nation counts", () => {
     });
     await modal.loadNationCount();
     expect(modal.defaultNationCount).toBe(20);
+  });
+});
+
+describe("HostLobbyModal free local public listing", () => {
+  afterEach(() => vi.restoreAllMocks());
+  it("lists a localhost lobby without a queue fee or subscription upsell", async () => {
+    const listed = vi
+      .spyOn(Api, "setLobbyListed")
+      .mockResolvedValue({ ok: true, listed: true });
+    const queue = vi.spyOn(Api, "queueLobby");
+    const boost = vi.spyOn(Api, "boostLobby");
+    const m = new HostLobbyModal() as any;
+    Object.assign(m, { lobbyId: "ABCD1234", canListPublicly: true });
+    expect(window.location.hostname).toBe("localhost");
+    const container = document.createElement("div");
+    render(m.renderHeaderSlot() as never, container);
+    const publicButton = [
+      ...container.querySelectorAll<HTMLButtonElement>("button"),
+    ].find(
+      (button) =>
+        button.textContent?.trim() ===
+        translateText("host_modal.visibility_public"),
+    )!;
+    expect(publicButton.disabled).toBe(false);
+    publicButton.click();
+    render(m.renderBody() as never, container);
+    const dialog = container.querySelector("list-lobby-dialog")!;
+    expect(dialog).not.toBeNull();
+    const options = { autoStartMs: 60_000, maxPlayers: 16 };
+    dialog.dispatchEvent(new CustomEvent("confirm", { detail: options }));
+    await vi.waitFor(() =>
+      expect(listed).toHaveBeenCalledExactlyOnceWith("ABCD1234", true, options),
+    );
+    expect(m.publiclyListed).toBe(true);
+    render(m.renderHeaderSlot() as never, container);
+    expect(
+      container.querySelector(
+        "plutonium-icon, purchase-button, insufficient-currency-dialog",
+      ),
+    ).toBeNull();
+    expect(container.textContent).not.toContain(
+      translateText("host_modal.queue"),
+    );
+    render(m.renderBody() as never, container);
+    expect(
+      container.querySelector("confirm-dialog, insufficient-currency-dialog"),
+    ).toBeNull();
+    expect(queue).not.toHaveBeenCalled();
+    expect(boost).not.toHaveBeenCalled();
   });
 });

@@ -68,7 +68,7 @@ function lapsedWithRewards(): UserMeResponse {
   } as unknown as UserMeResponse;
 }
 
-describe("boot sequencing on CrazyGames", () => {
+describe("boot sequencing without portal suppression", () => {
   let el: UsernameInput;
 
   // Main's onUserMe, reduced to the parts that decide which interrupt wins.
@@ -170,10 +170,10 @@ describe("boot sequencing on CrazyGames", () => {
   // was said. Inferring "shown" from the marker snapshot alone would have the
   // sequencer stand aside for a dialog that never opened, and the rewards
   // popup would be suppressed on every boot for the whole grace period.
-  it("falls through to rewards when the notice bails", async () => {
+  it("shows the local name notice even when the retired SDK reports a portal", async () => {
     const result = await boot(lapsedWithRewards());
-    expect(showInGameAlert).not.toHaveBeenCalled();
-    expect(result.interrupt).toBe("rewards");
-    expect(result.rewardsOpened).toBe(1);
+    expect(showInGameAlert).toHaveBeenCalledTimes(1);
+    expect(result.interrupt).toBe("lapse-notice");
+    expect(result.rewardsOpened).toBe(0);
   });
 });

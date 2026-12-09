@@ -57,9 +57,9 @@ describe("steamHandoffMode", () => {
     expect(steamHandoffMode(settings("steam", true), "")).toBe("none");
   });
 
-  it("never hands off from inside CrazyGames", () => {
+  it("ignores an inactive portal SDK in the local web client", () => {
     onCrazyGames.value = true;
-    expect(steamHandoffMode(settings("steam", true), "")).toBe("none");
+    expect(steamHandoffMode(settings("steam", true), "")).toBe("steam");
   });
 });
 

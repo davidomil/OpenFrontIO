@@ -81,6 +81,14 @@ describe("updateAccountNavButton", () => {
     expect(hidden(nav.avatar)).toBe(true);
   });
 
+  it("shows a local account without requesting an external avatar", () => {
+    updateAccountNavButton(userMe({ local: { username: "Local Player" } }));
+    expect(hidden(nav.signInText)).toBe(true);
+    expect(hidden(nav.avatar)).toBe(true);
+    expect(hidden(nav.personIcon)).toBe(false);
+    expect(nav.avatar.getAttribute("src")).toBeNull();
+  });
+
   it("shows the Steam avatar (not the sign-in prompt) for a Steam session", () => {
     updateAccountNavButton(
       userMe({

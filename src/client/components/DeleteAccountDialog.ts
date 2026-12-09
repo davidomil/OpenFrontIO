@@ -3,10 +3,9 @@ import { customElement, state } from "lit/decorators.js";
 import { translateText } from "../Utils";
 
 /**
- * Hard-confirm dialog for account deletion. Confirming logs the player out
- * everywhere at once and schedules the account for irreversible deletion 24
- * hours later (only support can cancel), so the confirm button stays disabled
- * until the player types the confirmation word. Mirrors <confirm-dialog>'s
+ * Hard-confirm dialog for immediate local account deletion. Archived replays
+ * remain available. The confirm button stays disabled until the player types
+ * the confirmation word. Mirrors <confirm-dialog>'s
  * danger styling and body portal (escapes the account modal's stacking
  * context); kept separate so the shared dialog doesn't grow a
  * typed-confirmation mode for a single caller.
@@ -75,7 +74,7 @@ export class DeleteAccountDialog extends LitElement {
             ${translateText("account_modal.delete_account_warning")}
           </p>
           <p class="text-sm font-medium text-red-300 mb-5">
-            ${translateText("account_modal.delete_account_purchases_warning")}
+            ${translateText("account_modal.delete_account_replays_notice")}
           </p>
           <label class="block mb-5">
             <span class="text-white/50 text-xs">

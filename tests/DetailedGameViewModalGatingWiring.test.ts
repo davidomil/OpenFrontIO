@@ -311,7 +311,7 @@ describe("DetailedGameViewModal and a confirmed backend outage", () => {
     // config the server injects into index.html -- and a site it cannot
     // resolve means it never fetches at all.
     window.BOOTSTRAP_CONFIG = {
-      gameEnv: "dev",
+      gameEnv: "prod",
       numWorkers: 1,
       turnstileSiteKey: "",
       jwtAudience: "test",

@@ -1,3 +1,4 @@
+import { compileSchema } from "@openfront/engine-api/CompileSchema";
 import { GameMap } from "@openfront/engine-api/game/GameMap";
 import {
   Nation,
@@ -66,7 +67,7 @@ const ExecRecordSchema = z.object({
   d: z.unknown(),
 });
 
-const RootSchema = z.compile(
+const RootSchema = compileSchema(
   z.object({
     magic: z.literal(SNAPSHOT_MAGIC),
     format: z.number().int(),

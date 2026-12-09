@@ -136,7 +136,7 @@ describe("Steam login", () => {
       jti: "some-id",
       sub: "AAAAAAAAAAAAAAAAAAAAAA",
       iat: Math.floor(Date.now() / 1000),
-      iss: "https://api.openfront.dev",
+      iss: `${window.location.origin}/local-api`,
       aud: "openfront.dev",
       exp: Math.floor(Date.now() / 1000) + 3600,
     }).encode();
@@ -170,7 +170,7 @@ describe("Steam login", () => {
         jti: "some-id",
         sub: "AAAAAAAAAAAAAAAAAAAAAA",
         iat: Math.floor(Date.now() / 1000),
-        iss: "https://api.openfront.dev",
+        iss: `${window.location.origin}/local-api`,
         aud: "openfront.dev",
         exp: Math.floor(Date.now() / 1000) + 3600,
       }).encode();
@@ -233,7 +233,7 @@ describe("Steam login", () => {
       jti: "some-id",
       sub: "AAAAAAAAAAAAAAAAAAAAAA",
       iat: Math.floor(Date.now() / 1000),
-      iss: "https://api.openfront.dev",
+      iss: `${window.location.origin}/local-api`,
       aud: "openfront.dev",
       exp: Math.floor(Date.now() / 1000) + 3600,
     }).encode();
@@ -485,7 +485,7 @@ describe("Steam login", () => {
         jti: "some-id",
         sub: "AAAAAAAAAAAAAAAAAAAAAA",
         iat: Math.floor(Date.now() / 1000),
-        iss: "https://api.openfront.dev",
+        iss: `${window.location.origin}/local-api`,
         aud: "openfront.dev",
         exp: Math.floor(Date.now() / 1000) + 3600,
       }).encode();
@@ -563,7 +563,7 @@ describe("Steam login", () => {
       jti: "some-id",
       sub: "AAAAAAAAAAAAAAAAAAAAAA",
       iat: Math.floor(Date.now() / 1000),
-      iss: "https://api.openfront.dev",
+      iss: `${window.location.origin}/local-api`,
       aud: "openfront.dev",
       exp: Math.floor(Date.now() / 1000) + 3600,
     }).encode();

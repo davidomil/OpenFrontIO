@@ -145,14 +145,6 @@ import { LeaderboardModal } from "../../src/client/LeaderboardModal";
 
 describe("LeaderboardModal", () => {
   let modal: LeaderboardModal;
-  const awaitChildUpdate = async (selector: string) => {
-    const el = modal.querySelector(selector) as {
-      updateComplete?: Promise<unknown>;
-    } | null;
-    if (el?.updateComplete) {
-      await el.updateComplete;
-    }
-  };
   const getClanTable = () =>
     modal.querySelector("leaderboard-clan-table") as {
       loadClanLeaderboard: () => Promise<void>;
@@ -1607,37 +1599,20 @@ describe("LeaderboardModal", () => {
   });
 
   describe("Modal Interaction", () => {
-    it("should switch to clans tab and request clan leaderboard data", async () => {
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          start: "2025-01-01T00:00:00Z",
-          end: "2025-01-07T23:59:59Z",
-          clans: [],
-        }),
-      });
-
+    it("omits the unavailable clans tab without requesting its leaderboard", async () => {
       modal.inline = true;
       await modal.updateComplete;
-      const oModal = modal.querySelector("o-modal");
-      await (oModal as unknown as { updateComplete: Promise<unknown> })
-        .updateComplete;
-      const tab = oModal!.shadowRoot!.querySelector(
-        'button[role="tab"][data-key="clans"]',
+      const shell = modal.querySelector("o-modal") as unknown as HTMLElement & {
+        updateComplete: Promise<unknown>;
+      };
+      await shell.updateComplete;
+      expect(
+        shell.shadowRoot!.querySelector('button[role="tab"][data-key="clans"]'),
+      ).toBeNull();
+      expect(global.fetch).not.toHaveBeenCalledWith(
+        expect.stringContaining("clans"),
+        expect.anything(),
       );
-      expect(tab).toBeTruthy();
-
-      tab!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      expect((modal as unknown as { activeTab: string }).activeTab).toBe(
-        "clans",
-      );
-      expect(global.fetch).toHaveBeenCalledWith(
-        "http://localhost:3000/public/clans/leaderboard",
-        { headers: { Accept: "application/json" } },
-      );
-      await Promise.resolve();
-      await modal.updateComplete;
-      await awaitChildUpdate("leaderboard-clan-table");
     });
 
     it("should render a no data state for empty clan leaderboard", async () => {

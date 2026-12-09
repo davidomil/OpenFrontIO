@@ -180,7 +180,7 @@ describe("sendCheckin", () => {
       string,
       RequestInit,
     ];
-    expect(url).toBe("https://api.openfront.io/cluster/checkin");
+    expect(url).toBe("http://127.0.0.1:8787/cluster/checkin");
     expect(init.method).toBe("POST");
     expect((init.headers as Record<string, string>)["x-api-key"]).toBe(
       "secret",

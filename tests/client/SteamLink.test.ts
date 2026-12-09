@@ -632,7 +632,9 @@ describe("the discard offer", () => {
     const result = await fetchSteamLinkConflict();
 
     const [url, init] = fetchMock().mock.calls[0];
-    expect(url).toBe("https://api.test/auth/steam/link/conflict");
+    expect(url).toBe(
+      `${window.location.origin}/local-api/auth/steam/link/conflict`,
+    );
     expect(init.headers.Authorization).toBe("Bearer test-jwt");
     expect(result).toEqual({
       ok: true,
@@ -717,7 +719,9 @@ describe("the discard offer", () => {
     const result = await answerSteamLinkConflict("discard");
 
     const [url, init] = fetchMock().mock.calls[0];
-    expect(url).toBe("https://api.test/auth/steam/link/discard");
+    expect(url).toBe(
+      `${window.location.origin}/local-api/auth/steam/link/discard`,
+    );
     expect(init.method).toBe("POST");
     expect(JSON.parse(init.body)).toEqual({ action: "discard" });
     expect(result).toEqual({ ok: true, linked: true });

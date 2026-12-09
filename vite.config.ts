@@ -325,7 +325,7 @@ export default defineConfig(({ mode }) => {
     mobileLogoImageUrl: buildAssetUrl("images/OF.png", assetManifest, cdnBase),
   };
 
-  // Vite's HTML transform replaces the source <script src="/src/client/Main.ts">
+  // Vite's HTML transform replaces the source <script src="/src/client/BrowserBootstrap.ts">
   // with the hashed bundle URL and injects <link rel="modulepreload"> /
   // <link rel="stylesheet"> tags. rewriteAssetsForCdn rewrites those refs to
   // an EJS placeholder so RenderHtml.ts can prefix them with CDN_BASE at
@@ -499,7 +499,7 @@ export default defineConfig(({ mode }) => {
         : [
             createHtmlPlugin({
               minify: false,
-              entry: "/src/client/Main.ts",
+              entry: "/src/client/BrowserBootstrap.ts",
               template: "index.html",
               inject: {
                 data: {

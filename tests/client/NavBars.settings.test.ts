@@ -1,8 +1,16 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Layout tests do not depend on account cosmetics or a catalog request.
+vi.mock("../../src/client/Cosmetics", async (original) => ({
+  ...(await original<typeof import("../../src/client/Cosmetics")>()),
+  getPlayerCosmetics: vi.fn(async () => ({})),
+  getCosmeticsHash: vi.fn(async () => null),
+}));
 
 import "../../src/client/components/DesktopNavBar";
 import "../../src/client/components/NavUtilityIcons";
 import "../../src/client/components/PlayPage";
+import { navNotifications } from "../../src/client/components/NavNotificationsController";
 import { initNavigation } from "../../src/client/Navigation";
 
 // jsdom has no ResizeObserver, and the mobile top bar shares a subtree with
@@ -19,12 +27,21 @@ async function mount(tag: string): Promise<Mountable> {
   const el = document.createElement(tag) as Mountable;
   document.body.appendChild(el);
   await el.updateComplete;
-  // Host bars render <nav-utility-icons> as a child, which then upgrades and
-  // renders on its own cycle.
-  const child = el.querySelector("nav-utility-icons") as Mountable | null;
-  if (child !== null) await child.updateComplete;
+  // Wait for the real child components before the fixture can be removed.
+  await Promise.all(
+    [
+      ...el.querySelectorAll<Mountable>(
+        "nav-utility-icons, nav-account-menu, cosmetic-background",
+      ),
+    ].map((child) => child.updateComplete),
+  );
   return el;
 }
+
+afterEach(() => {
+  document.body.replaceChildren();
+  navNotifications.reset();
+});
 
 const settingsButton = (root: ParentNode) =>
   root.querySelector<HTMLElement>('.nav-menu-item[data-page="page-settings"]');

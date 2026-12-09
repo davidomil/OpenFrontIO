@@ -141,13 +141,6 @@ export class RankedModal extends BaseModal {
                 : translateText("mode_selector.ranked_title")),
             () => this.handleRanked("2v2"),
           )}
-          ${this.renderCard(
-            translateText("mode_selector.ranked_clanwars_title"),
-            this.errorMessage ??
-              translateText("mode_selector.ranked_clanwars_subtitle"),
-            () => this.handleRanked("clanwars"),
-            true,
-          )}
         </div>
         <p class="mt-6 text-xs text-white/60 leading-relaxed text-center">
           ${translateText("mode_selector.ranked_pairing_note")}

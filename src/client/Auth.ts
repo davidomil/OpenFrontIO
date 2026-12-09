@@ -25,6 +25,44 @@ import { generateCryptoRandomUUID, translateText } from "./Utils";
 
 export type UserAuth = { jwt: string; claims: TokenPayload } | false;
 
+export async function authenticateLocalAccount(
+  action: "login" | "register",
+  username: string,
+  password: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  await __refreshPromise;
+  try {
+    const response = await fetch(`${getApiBase()}/auth/${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ username, password }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const body = await response.json();
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: typeof body.error === "string" ? body.error : "Sign in failed.",
+      };
+    }
+    const session = z
+      .object({ jwt: z.string(), expiresIn: z.number().positive() })
+      .parse(body);
+    clearLocalSession();
+    __sessionReplacements++;
+    __jwt = session.jwt;
+    __expiresAt = Date.now() + session.expiresIn * 1000;
+    __lastExchange = "settled";
+    updateUserSettingsForJwt(session.jwt);
+    return (await userAuth(false)) === false
+      ? { ok: false, error: "The local server returned an invalid session." }
+      : { ok: true };
+  } catch {
+    return { ok: false, error: "The local server could not be reached." };
+  }
+}
+
 const PERSISTENT_ID_KEY = "player_persistent_id";
 
 // Prefix for caching the active publicId returned by /users/@me keyed by

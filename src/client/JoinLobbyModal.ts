@@ -11,7 +11,6 @@ import {
 } from "@openfront/engine-api/Schemas";
 import { assetUrl } from "@openfront/shared/AssetUrls";
 import { EventBus } from "@openfront/shared/EventBus";
-import { boostWouldMoveLobby } from "@openfront/shared/LobbyBoost";
 import {
   ClientInfo,
   GameInfo,
@@ -22,7 +21,7 @@ import {
   ScheduledPublicGameType,
   ScheduledPublicGameTypeSchema,
 } from "@openfront/shared/WireSchemas";
-import { html, nothing, PropertyValues, TemplateResult } from "lit";
+import { html, nothing, TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { ClientEnv } from "src/client/ClientEnv";
 import {
@@ -32,25 +31,15 @@ import {
   getSecondsUntilServerTimestamp,
   getServerNow,
   renderDuration,
-  showToast,
   translateText,
 } from "../client/Utils";
-import { boostLobby, getApiBase, getUserMe } from "./Api";
+import { getApiBase } from "./Api";
 import { BaseModal } from "./components/BaseModal";
-import "./components/ConfirmDialog";
-import "./components/InsufficientCurrencyDialog";
 import "./components/JingleJamTracker";
-import "./components/PlutoniumIcon";
 import { GameStartAlertController } from "./components/GameStartAlertController";
 import { hasMapDetails, renderMapDetails } from "./components/map/MapDetails";
 import { inviteFriendsButton } from "./components/ui/InviteFriendsButton";
 import { DEFAULT_TITLE_CLASS, modalHeader } from "./components/ui/ModalHeader";
-import { fetchCosmetics, InsufficientCurrency } from "./Cosmetics";
-import {
-  EXPERIMENTS_CHANGED,
-  recordExposure,
-  uiAssignment,
-} from "./Experiments";
 import { gamePortal } from "./GamePortal";
 import { SendSpectateEvent } from "./LobbyEvents";
 import { PublicLobbySocket } from "./LobbySocket";
@@ -65,7 +54,6 @@ import {
 import "./components/CopyButton";
 import { ensureServerList, redirectToGameVersion } from "./ServerList";
 import "./components/LobbyPlayerView";
-import "./components/LobbyStoreRow";
 import { terrainMapFileLoader } from "./TerrainMapFileLoader";
 import { nationsConfigToSlider } from "./utilities/GameConfigHelpers";
 import {
@@ -77,9 +65,6 @@ import {
 } from "./utilities/LobbySettingsSummary";
 import { normaliseMapKey } from "./Utils";
 import { findVersionedShell } from "./VersionedReplay";
-
-/** The ui test that puts store items in the join lobby modal. */
-const LOBBY_STORE_TEST = "lobby_store";
 
 @customElement("join-lobby-modal")
 export class JoinLobbyModal extends BaseModal {
@@ -105,31 +90,9 @@ export class JoinLobbyModal extends BaseModal {
   // the pre-join form.
   @state() private hostedLobbies: PublicGameInfo[] = [];
   @state() private hostedLobbiesLoaded = false;
-  // Boosting: a player pays plutonium to move the scheduled public lobby
-  // they joined to the front of its queue. `scheduledQueue` is that queue
-  // (null for any other kind of lobby), and `boosted` is null until the
-  // lobby has said either way.
+  // Scheduled public queue and its current lobby order.
   @state() private scheduledQueue: ScheduledPublicGameType | null = null;
-  @state() private boosted: boolean | null = null;
-  // Every public queue, to tell whether a boost would move this lobby up.
   @state() private publicQueues: PublicGames["games"] = {};
-  // Boost price from cosmetics.json; the Boost button hides without it.
-  @state() private boostPriceHard: number | null = null;
-  @state() private boostRequestInFlight = false;
-  // This player's boost charge failed without a clear answer. The server
-  // holds the lobby for their retry, so the button stays wherever the lobby
-  // now is in its queue.
-  @state() private boostRetryHeld = false;
-  @state() private showBoostConfirm = false;
-  @state() private insufficientInfo: InsufficientCurrency | null = null;
-  /** The lobby_store ui test's treatment: the store row under the roster. */
-  @state() private showStoreRow = false;
-  // The lobby the store row's arm was decided for, once per lobby shown.
-  private storeArmDecidedFor = "";
-  // A portal sign-in is replacing the account: its arm is unknown until its
-  // groups publish, so the store row's arm waits for them.
-  private storeArmAwaitsAccount = false;
-  private hardBalance = 0;
   // Clock offset for the hosted list's countdowns, kept apart from
   // serverTimeOffset (the joined lobby's).
   private hostedServerTimeOffset = 0;
@@ -227,13 +190,13 @@ export class JoinLobbyModal extends BaseModal {
       : undefined;
     const invite = canShare ? inviteFriendsButton() : undefined;
     return modalHeader({
-      // titleContent (not title) so boost and the bell can sit at the right edge of the
+      // titleContent keeps the queue position and bell at the right edge of the
       // title row via ml-auto, next to the copy/invite cluster.
       titleContent: html`<span class="${DEFAULT_TITLE_CLASS}"
           >${translateText("public_lobby.title")}</span
         >
         <div class="ml-auto flex items-center gap-2">
-          ${this.renderQueuePosition()}${this.renderBoost()}${this.gameStartAlert.renderBell()}
+          ${this.renderQueuePosition()}${this.gameStartAlert.renderBell()}
         </div>`,
       onBack: () => this.closeAndLeave(),
       ariaLabel: translateText("common.close"),
@@ -304,96 +267,6 @@ export class JoinLobbyModal extends BaseModal {
     >`;
   }
 
-  // Scheduled public lobbies still waiting in the queue: pay plutonium to
-  // move the lobby right behind the one that's counting down. One boost per
-  // lobby; the server refuses the rest (and re-checks all of this).
-  private renderBoost() {
-    if (this.scheduledQueue === null || this.isConnecting) return nothing;
-    if (this.boosted) {
-      return html`<span
-        class="px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-full bg-green-500/15 text-green-400 border border-green-500/30 shrink-0"
-        title=${translateText("public_lobby.boosted_tooltip")}
-        >${translateText("public_lobby.boosted")}</span
-      >`;
-    }
-    if (
-      this.boosted === null ||
-      this.boostPriceHard === null ||
-      (!this.boostRetryHeld &&
-        (this.lobbyStartAt !== null ||
-          !boostWouldMoveLobby(
-            this.publicQueues[this.scheduledQueue] ?? [],
-            this.currentLobbyId,
-            // A custom lobby in a scheduled queue is one its host paid to queue.
-            (l) => l.boosted === true || l.custom === true,
-          )))
-    ) {
-      return nothing;
-    }
-    return html`<button
-      class="flex items-center gap-1.5 px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-full bg-green-500/15 text-green-400 border border-green-500/30 hover:bg-green-500/25 transition-all shrink-0 disabled:opacity-50"
-      title=${translateText("public_lobby.boost_tooltip")}
-      ?disabled=${this.boostRequestInFlight}
-      @click=${() => (this.showBoostConfirm = true)}
-    >
-      ${translateText("public_lobby.boost")}
-      <plutonium-icon .size=${12}></plutonium-icon>
-      <span class="tabular-nums">${this.boostPriceHard}</span>
-    </button>`;
-  }
-
-  private async handleBoost() {
-    const price = this.boostPriceHard;
-    const lobbyId = this.currentLobbyId;
-    if (this.boostRequestInFlight || price === null || !lobbyId) return;
-    this.boostRequestInFlight = true;
-    const result = await boostLobby(lobbyId);
-    // On success the button stays disabled until the lobby's next update
-    // reports the boost and replaces it.
-    if (result.ok || this.currentLobbyId !== lobbyId) return;
-    this.boostRequestInFlight = false;
-    if (result.status === 402) {
-      this.insufficientInfo = {
-        currency: translateText("cosmetics.hard"),
-        shortfall: Math.max(1, price - this.hardBalance),
-        item: translateText("public_lobby.boost_item"),
-        canTopUp: true,
-      };
-      return;
-    }
-    this.boostRetryHeld = result.status !== 409 && result.status !== 403;
-    showToast(
-      translateText(
-        result.status === 409
-          ? "public_lobby.boost_unavailable"
-          : "public_lobby.boost_failed",
-      ),
-      "red",
-      3000,
-    );
-  }
-
-  protected willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed);
-    this.decideStoreArm();
-  }
-
-  /**
-   * The lobby_store ui test (infra docs/ui-experiments.md), decided once the
-   * lobby is on screen: the treatment shows the store row, control doesn't,
-   * and every arm posts its exposure. No arm (signed out, Steam, not in the
-   * test, groups not loaded yet) is control with no exposure.
-   */
-  private decideStoreArm(): void {
-    if (!this.isModalOpen || !this.currentLobbyId || this.isConnecting) return;
-    if (this.storeArmAwaitsAccount) return;
-    if (this.storeArmDecidedFor === this.currentLobbyId) return;
-    this.storeArmDecidedFor = this.currentLobbyId;
-    const arm = uiAssignment(LOBBY_STORE_TEST);
-    this.showStoreRow = arm !== null && arm.variant !== "control";
-    if (arm !== null) void recordExposure(LOBBY_STORE_TEST, "ui");
-  }
-
   protected renderBody() {
     // Pre-join state: show lobby ID input form
     if (!this.currentLobbyId) {
@@ -444,7 +317,6 @@ export class JoinLobbyModal extends BaseModal {
                 `
               : html`
                   ${this.gameConfig ? this.renderGameConfig() : html``}
-                  ${this.showStoreRow ? html`<lobby-store-row></lobby-store-row>` : nothing}
                   ${
                     this.players.length > 0
                       ? html`
@@ -516,27 +388,6 @@ export class JoinLobbyModal extends BaseModal {
             </div>
           </div>
         `}
-        ${
-          this.showBoostConfirm && this.boostPriceHard !== null
-            ? html`<confirm-dialog
-                .heading=${translateText("public_lobby.boost_confirm_title")}
-                .message=${translateText("public_lobby.boost_confirm_body", {
-                  price: this.boostPriceHard,
-                })}
-                variant="warning"
-                .confirmText=${translateText("public_lobby.boost_confirm")}
-                @cancel=${() => (this.showBoostConfirm = false)}
-                @confirm=${() => {
-                  this.showBoostConfirm = false;
-                  void this.handleBoost();
-                }}
-              ></confirm-dialog>`
-            : ""
-        }
-        <insufficient-currency-dialog
-          .info=${this.insufficientInfo}
-          @close=${() => (this.insufficientInfo = null)}
-        ></insufficient-currency-dialog>
       </div>
     `;
   }
@@ -784,13 +635,6 @@ export class JoinLobbyModal extends BaseModal {
     this.leaveLobbyOnClose = true;
     this.hostedLobbiesLoaded = false;
     void this.hostedLobbySocket.start();
-    void getUserMe().then((userMe) => {
-      this.hardBalance =
-        userMe === false ? 0 : (userMe.player.currency?.hard ?? 0);
-    });
-    void fetchCosmetics().then((cosmetics) => {
-      this.boostPriceHard = cosmetics?.mapBoost?.priceHard ?? null;
-    });
     const lobbyId = typeof args?.lobbyId === "string" ? args.lobbyId : "";
     const lobbyInfo = args?.lobbyInfo as GameInfo | PublicGameInfo | undefined;
     if (lobbyId) {
@@ -860,7 +704,7 @@ export class JoinLobbyModal extends BaseModal {
     this.lobbyStartAt = null;
     this.serverTimeOffset = 0;
     this.lobbyCreatorClientID = null;
-    this.resetBoost();
+    this.scheduledQueue = null;
     this.gameStartAlert.reset();
     this.isConnecting = true;
     this.handledJoinTimeout = false;
@@ -927,50 +771,13 @@ export class JoinLobbyModal extends BaseModal {
     this.lobbyStartAt = null;
     this.serverTimeOffset = 0;
     this.lobbyCreatorClientID = null;
-    this.resetBoost();
+    this.scheduledQueue = null;
     this.publicQueues = {};
     this.gameStartAlert.reset();
     this.isConnecting = true;
-    this.storeArmDecidedFor = "";
-    this.showStoreRow = false;
-  }
-
-  private resetBoost() {
-    this.scheduledQueue = null;
-    this.boosted = null;
-    this.boostRequestInFlight = false;
-    this.boostRetryHeld = false;
-    this.showBoostConfirm = false;
-    this.insufficientInfo = null;
-  }
-
-  // The arm is decided once per lobby per account: a portal sign-in (Auth's
-  // reauthAfterPortalChange) drops the old account's row, and the new
-  // account's arm is decided once its groups publish.
-  private onSessionReauth = () => {
-    this.storeArmDecidedFor = "";
-    this.showStoreRow = false;
-    this.storeArmAwaitsAccount = true;
-  };
-
-  private onExperimentsChanged = () => {
-    if (!this.storeArmAwaitsAccount) return;
-    this.storeArmAwaitsAccount = false;
-    this.requestUpdate();
-  };
-
-  connectedCallback() {
-    super.connectedCallback();
-    document.addEventListener("session-reauth", this.onSessionReauth);
-    document.addEventListener(EXPERIMENTS_CHANGED, this.onExperimentsChanged);
   }
 
   disconnectedCallback() {
-    document.removeEventListener("session-reauth", this.onSessionReauth);
-    document.removeEventListener(
-      EXPERIMENTS_CHANGED,
-      this.onExperimentsChanged,
-    );
     this.hostedLobbySocket.stop();
     this.clearCountdownTimer();
     this.stopLobbyUpdates();
@@ -1133,19 +940,6 @@ export class JoinLobbyModal extends BaseModal {
       queue.success && lobby.gameConfig?.gameType === GameType.Public
         ? queue.data
         : null;
-    const boostedBy = "boostedBy" in lobby ? lobby.boostedBy : undefined;
-    const boosted =
-      boostedBy !== undefined || ("boosted" in lobby && lobby.boosted === true);
-    // Announced only when it happens while we watch, not on joining a lobby
-    // that was already boosted.
-    const booster = this.players.find((p) => p.clientID === boostedBy);
-    if (boosted && this.boosted === false && booster !== undefined) {
-      showToast(
-        translateText("public_lobby.boosted_by", { name: booster.username }),
-        "green",
-      );
-    }
-    this.boosted = boosted;
   }
 
   private startLobbyUpdates() {

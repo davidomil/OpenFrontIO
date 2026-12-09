@@ -161,7 +161,7 @@ export class PrestigeFlow extends LitElement {
   @state() private prior: Progress | null = null;
   @state() private outcome: PrestigeResponse | null = null;
   // Why the last attempt didn't go through, shown on the confirmation.
-  @state() private error: "failed" | "signed_out" | null = null;
+  @state() private error: "failed" | "signed_out" | "unavailable" | null = null;
   @state() private beat: Beat = "charge";
   // True when the ceremony follows the confirmation, whose backdrop it takes
   // over as is.

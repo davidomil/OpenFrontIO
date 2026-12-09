@@ -1,3 +1,4 @@
+import { compileSchema } from "@openfront/engine-api/CompileSchema";
 import { GameMapSize } from "@openfront/engine-api/game/GameTypes";
 import {
   ArchivedPlayerStatsSchema,
@@ -761,7 +762,7 @@ export const ClientPingMessageSchema = z.object({
   sentAt: zb.uint(),
 });
 
-export const ClientIntentMessageSchema = z.compile(
+export const ClientIntentMessageSchema = compileSchema(
   z.object({
     type: z.literal("intent"),
     intent: IntentSchema,

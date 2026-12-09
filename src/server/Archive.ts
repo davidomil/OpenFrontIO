@@ -46,7 +46,7 @@ export async function archive(gameRecord: GameRecord) {
       });
       return;
     }
-    url = `${ServerEnv.jwtIssuer()}/game/${gameID}`;
+    url = `${ServerEnv.apiBase()}/game/${gameID}`;
     request = {
       method: "POST",
       body: JSON.stringify(gameRecord, replacer),

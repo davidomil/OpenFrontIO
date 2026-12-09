@@ -28,28 +28,28 @@ describe("clientPlatform", () => {
     expect(clientPlatform()).toBe("web");
   });
 
-  it("is crazygames inside the CrazyGames frame", () => {
+  it("uses the local web platform inside a CrazyGames frame", () => {
     onCrazyGames.value = true;
-    expect(clientPlatform()).toBe("crazygames");
+    expect(clientPlatform()).toBe("web");
   });
 
-  it("is poki inside the Poki frame", () => {
+  it("uses the local web platform inside a Poki frame", () => {
     onPoki.value = true;
-    expect(clientPlatform()).toBe("poki");
+    expect(clientPlatform()).toBe("web");
   });
 
   // CrazyGames' detection claims any iframe it can't identify (Safari
   // private), which includes Poki's.
-  it("prefers poki over the CrazyGames iframe fallback", () => {
+  it("uses the local web platform when several portals claim a frame", () => {
     onPoki.value = true;
     onCrazyGames.value = true;
-    expect(clientPlatform()).toBe("poki");
+    expect(clientPlatform()).toBe("web");
   });
 
-  it("is viverse inside the VIVERSE wrapper", () => {
+  it("uses the local web platform inside the VIVERSE wrapper", () => {
     onViverse.value = true;
     onCrazyGames.value = true;
-    expect(clientPlatform()).toBe("viverse");
+    expect(clientPlatform()).toBe("web");
   });
 
   // The Steam preload exposes `steam` whether or not Steam itself is running.

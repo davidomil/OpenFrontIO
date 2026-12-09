@@ -50,6 +50,11 @@ COPY packages/zbin/package.json ./packages/zbin/
 RUN --mount=type=cache,target=/root/.npm \
     npm ci --omit=dev --ignore-scripts
 
+FROM build AS server-resources
+# Keep maps in the built client assets. The server never reads the originals.
+# Remove them before the final COPY so they do not occupy a retained image layer.
+RUN rm -rf /usr/src/app/resources/maps
+
 # Final production image
 FROM base
 
@@ -60,6 +65,9 @@ RUN apt-get update && apt-get install -y \
     wget \
     supervisor \
     apache2-utils \
+    iptables \
+    iproute2 \
+    util-linux \
     && rm -rf /var/lib/apt/lists/*
 
 # Update worker_connections in nginx.conf
@@ -76,6 +84,9 @@ RUN rm -f /etc/nginx/sites-enabled/default
 # Script that generates the create-game worker upstream at container start.
 COPY generate-nginx-upstream.sh /usr/local/bin/generate-nginx-upstream.sh
 RUN chmod +x /usr/local/bin/generate-nginx-upstream.sh
+COPY deploy/local/start.sh /usr/local/bin/start.sh
+COPY deploy/local/block-egress.sh /usr/local/bin/block-egress.sh
+RUN chmod +x /usr/local/bin/start.sh /usr/local/bin/block-egress.sh
 
 # Copy production node_modules from prod-deps stage (cached separately from build)
 COPY --from=prod-deps /usr/src/app/node_modules ./node_modules
@@ -83,11 +94,12 @@ COPY package*.json ./
 
 # Copy built artifacts from build stage
 COPY --from=build /usr/src/app/static ./static
+COPY deploy/local/source.tar.gz ./static/source.tar.gz
+COPY LICENSE LICENSE-ASSETS LICENSING.md CREDITS.md ./licenses/
+COPY resources/LICENSE ./licenses/RESOURCES-LICENSE
+COPY proprietary/LICENSE ./licenses/PROPRIETARY-LICENSE
 
-COPY resources ./resources
-
-# Remove maps because they are not used by the server.
-RUN rm -rf ./resources/maps
+COPY --from=server-resources /usr/src/app/resources ./resources
 COPY tsconfig.json tsconfig.base.json ./
 COPY client-api.json ./
 COPY src ./src
@@ -101,16 +113,4 @@ RUN echo "$GIT_COMMIT" > static/commit.txt
 
 ENV GIT_COMMIT="$GIT_COMMIT"
 
-RUN <<'EOF' tee /usr/local/bin/start.sh
-#!/bin/sh
-# Generate the create-game nginx upstream from NUM_WORKERS before nginx starts.
-/usr/local/bin/generate-nginx-upstream.sh
-
-if [ "$DOMAIN" = openfront.dev ] && [ "$SUBDOMAIN" != main ]; then
-    exec timeout 25h /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf
-else
-    exec /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf
-fi
-EOF
-RUN chmod +x /usr/local/bin/start.sh
 ENTRYPOINT ["/usr/local/bin/start.sh"]

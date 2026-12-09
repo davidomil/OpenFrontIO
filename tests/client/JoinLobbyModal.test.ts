@@ -411,7 +411,7 @@ describe("JoinLobbyModal Steam invite button", () => {
   });
 });
 
-describe("JoinLobbyModal boost button", () => {
+describe("JoinLobbyModal local public queue", () => {
   const LOBBY = "ABCD1234";
   const queued = (gameID: string, extra: Record<string, unknown> = {}) => ({
     gameID,
@@ -419,15 +419,11 @@ describe("JoinLobbyModal boost button", () => {
     publicGameType: "ffa",
     ...extra,
   });
-
-  // A joined public FFA lobby waiting at the back of its queue, with the
-  // boost priced.
-  function boostableModal(lobby: Record<string, unknown> = {}) {
-    const modal = new JoinLobbyModal();
-    const m = modal as any;
+  function waitingModal(lobby: Record<string, unknown> = {}) {
+    const m = new JoinLobbyModal() as any;
     m.currentLobbyId = LOBBY;
     m.isConnecting = false;
-    m.boostPriceHard = 3;
+    m.loadNationCount = vi.fn(async () => {});
     m.publicQueues = {
       ffa: [queued("front", { startsAt: 5000 }), queued("mid"), queued(LOBBY)],
     };
@@ -435,113 +431,71 @@ describe("JoinLobbyModal boost button", () => {
       gameID: LOBBY,
       serverTime: Date.now(),
       publicGameType: "ffa",
-      gameConfig: { gameType: GameType.Public, gameMode: GameMode.FFA },
       clients: [{ clientID: "c1", username: "Alice" }],
       ...lobby,
+      gameConfig: {
+        gameType: GameType.Public,
+        gameMode: GameMode.FFA,
+        gameMap: GameMapType.World,
+        difficulty: Difficulty.Easy,
+        ...(lobby.gameConfig as object),
+      },
     });
     return m;
   }
-
-  function renderBoost(m: any): HTMLElement {
-    const container = document.createElement("div");
-    render(m.renderBoost() as never, container);
-    return container;
-  }
-
   afterEach(() => {
     vi.restoreAllMocks();
     document.body.innerHTML = "";
   });
-
-  it("shows the lobby's position in its queue", () => {
-    const container = document.createElement("div");
-    const m = boostableModal();
+  it("still shows the lobby position in the free public queue", () => {
+    const container = document.createElement("div"),
+      m = waitingModal();
     expect(m.queuePosition()).toBe(3);
     render(m.renderQueuePosition() as never, container);
     expect(container.querySelector("span")).not.toBeNull();
-
-    // Not listed yet: nothing to show.
     m.publicQueues = { ffa: [queued("front")] };
     expect(m.queuePosition()).toBeNull();
     render(m.renderQueuePosition() as never, container);
     expect(container.children).toHaveLength(0);
   });
-
-  it("offers the boost with its price in a waiting public lobby", () => {
-    const button = renderBoost(boostableModal()).querySelector("button");
-    expect(button?.textContent).toContain("3");
-  });
-
-  it.each<[string, (m: any) => void]>([
-    ["the catalog has no price", (m) => (m.boostPriceHard = null)],
-    ["the lobby is counting down", (m) => (m.lobbyStartAt = Date.now() + 5000)],
-    [
-      "the lobby is already next",
-      (m) =>
-        (m.publicQueues = {
-          ffa: [queued("front", { startsAt: 5000 }), queued(LOBBY)],
-        }),
-    ],
-    [
-      "only boosted lobbies are ahead",
-      (m) =>
-        (m.publicQueues = {
-          ffa: [queued("mid", { boosted: true }), queued(LOBBY)],
-        }),
-    ],
-  ])("hides it when %s", (_, change) => {
-    const m = boostableModal();
-    change(m);
-    expect(renderBoost(m).children).toHaveLength(0);
-  });
-
-  it("keeps it for a retry after a charge that failed without an answer", () => {
-    const m = boostableModal();
-    m.boostRetryHeld = true;
-    m.lobbyStartAt = Date.now() + 5000;
-    m.publicQueues = { ffa: [queued(LOBBY, { startsAt: 5000 })] };
-    expect(renderBoost(m).querySelector("button")).not.toBeNull();
-  });
-
-  it("hides it in a private lobby", () => {
-    const m = boostableModal({
-      publicGameType: undefined,
-      gameConfig: { gameType: GameType.Private, gameMode: GameMode.FFA },
-    });
-    expect(renderBoost(m).children).toHaveLength(0);
-  });
-
-  it("shows a boosted lobby as boosted, with no button", () => {
-    const container = renderBoost(boostableModal({ boostedBy: "c1" }));
-    expect(container.querySelector("button")).toBeNull();
-    expect(container.querySelector("span")).not.toBeNull();
-  });
-
-  it("announces a boost that happens while in the lobby, once", () => {
-    const toasts: string[] = [];
-    window.addEventListener("show-message", ((e: CustomEvent) => {
-      toasts.push(String(e.detail?.message));
-    }) as EventListener);
-    const m = boostableModal();
-    const update = {
-      gameID: LOBBY,
-      serverTime: Date.now(),
+  it.each([
+    {
+      name: "public",
       publicGameType: "ffa",
       gameConfig: { gameType: GameType.Public, gameMode: GameMode.FFA },
-      clients: [{ clientID: "c1", username: "Alice" }],
-      boostedBy: "c1",
-    };
-    m.updateFromLobby(update);
-    m.updateFromLobby(update);
-    expect(m.boosted).toBe(true);
-    expect(toasts).toHaveLength(1);
-  });
-
-  it("doesn't announce a lobby that was boosted before joining", () => {
-    const toasts: unknown[] = [];
-    window.addEventListener("show-message", (e) => toasts.push(e));
-    boostableModal({ boostedBy: "c1" });
-    expect(toasts).toHaveLength(0);
+    },
+    {
+      name: "private",
+      publicGameType: undefined,
+      gameConfig: { gameType: GameType.Private, gameMode: GameMode.FFA },
+    },
+    {
+      name: "ranked",
+      publicGameType: undefined,
+      gameConfig: {
+        gameType: GameType.Public,
+        gameMode: GameMode.FFA,
+        rankedType: "1v1",
+      },
+    },
+  ])("has no boost, fee or purchase control in a $name lobby", (lobby) => {
+    const m = waitingModal(lobby),
+      container = document.createElement("div");
+    render(m.renderHeaderSlot() as never, container);
+    expect(
+      container.querySelector(
+        "plutonium-icon, purchase-button, insufficient-currency-dialog",
+      ),
+    ).toBeNull();
+    expect(container.textContent).not.toContain(
+      translateText("public_lobby.boost"),
+    );
+    render(m.renderBody() as never, container);
+    expect(
+      container.querySelector(
+        "plutonium-icon, purchase-button, insufficient-currency-dialog, lobby-store-row",
+      ),
+    ).toBeNull();
   });
 });
 
@@ -720,126 +674,38 @@ describe("JoinLobbyModal pasted lobby links", () => {
   });
 });
 
-describe("JoinLobbyModal lobby_store test", () => {
-  const arm = (variant: string) => ({
-    key: "lobby_store",
-    surface: "ui",
-    variant,
-    counted: true,
-    params: {},
-  });
-
-  // The modal open on a joined lobby, its roster in.
-  function show(m: any, lobbyId = "ABCD1234") {
-    m.isModalOpen = true;
-    m.currentLobbyId = lobbyId;
-    m.isConnecting = false;
-    m.gameConfig = {
-      gameType: GameType.Public,
-      gameMode: GameMode.FFA,
-      gameMap: GameMapType.World,
-    };
-    m.players = [{ clientID: "c1", username: "Alice" }];
-    return m;
-  }
-
-  const shownLobby = () => show(new JoinLobbyModal());
-
-  function storeRow(m: any): Element | null {
+describe("JoinLobbyModal local monetization removal", () => {
+  it("does not offer a store row or record an experiment exposure", () => {
+    experimentMocks.uiAssignment.mockReset().mockReturnValue({
+      key: "lobby_store",
+      surface: "ui",
+      variant: "store_row",
+      counted: true,
+      params: {},
+    });
+    experimentMocks.recordExposure.mockReset();
+    const m = new JoinLobbyModal() as any;
+    Object.assign(m, {
+      isModalOpen: true,
+      currentLobbyId: "ABCD1234",
+      isConnecting: false,
+      showStoreRow: true,
+      gameConfig: {
+        gameType: GameType.Public,
+        gameMode: GameMode.FFA,
+        gameMap: GameMapType.World,
+      },
+      players: [{ clientID: "c1", username: "Alice" }],
+    });
     const container = document.createElement("div");
     render(m.renderBody() as never, container);
-    return container.querySelector("lobby-store-row");
-  }
-
-  beforeEach(() => {
-    experimentMocks.uiAssignment.mockReset().mockReturnValue(null);
-    experimentMocks.recordExposure.mockReset().mockResolvedValue(true);
-  });
-
-  it("shows the store row in the treatment, and posts the exposure", () => {
-    experimentMocks.uiAssignment.mockReturnValue(arm("store_row"));
-    const m = shownLobby();
-    m.decideStoreArm();
-    expect(experimentMocks.uiAssignment).toHaveBeenCalledWith("lobby_store");
-    expect(storeRow(m)).not.toBeNull();
-    expect(experimentMocks.recordExposure).toHaveBeenCalledExactlyOnceWith(
-      "lobby_store",
-      "ui",
-    );
-  });
-
-  it("shows no row in control, and still posts the exposure", () => {
-    experimentMocks.uiAssignment.mockReturnValue(arm("control"));
-    const m = shownLobby();
-    m.decideStoreArm();
-    expect(storeRow(m)).toBeNull();
-    expect(experimentMocks.recordExposure).toHaveBeenCalledExactlyOnceWith(
-      "lobby_store",
-      "ui",
-    );
-  });
-
-  it("shows no row and posts nothing without an arm", () => {
-    const m = shownLobby();
-    m.decideStoreArm();
-    expect(storeRow(m)).toBeNull();
+    expect(
+      container.querySelector(
+        "lobby-store-row, plutonium-icon, purchase-button",
+      ),
+    ).toBeNull();
+    expect(experimentMocks.uiAssignment).not.toHaveBeenCalled();
     expect(experimentMocks.recordExposure).not.toHaveBeenCalled();
-  });
-
-  it("waits for the lobby to be on screen", () => {
-    experimentMocks.uiAssignment.mockReturnValue(arm("store_row"));
-    const m = shownLobby();
-    m.isConnecting = true;
-    m.decideStoreArm();
-    m.isConnecting = false;
-    m.isModalOpen = false;
-    m.decideStoreArm();
-    expect(experimentMocks.recordExposure).not.toHaveBeenCalled();
-    m.isModalOpen = true;
-    m.decideStoreArm();
-    expect(experimentMocks.recordExposure).toHaveBeenCalledOnce();
-  });
-
-  it("decides once per lobby, and afresh after a close", () => {
-    experimentMocks.uiAssignment.mockReturnValue(arm("store_row"));
-    const m = shownLobby();
-    m.decideStoreArm();
-    // A group that lands later doesn't change the lobby already shown.
-    experimentMocks.uiAssignment.mockReturnValue(arm("control"));
-    m.decideStoreArm();
-    expect(storeRow(m)).not.toBeNull();
-    expect(experimentMocks.uiAssignment).toHaveBeenCalledOnce();
-
-    m.leaveLobbyOnClose = false;
-    m.onClose();
-    expect(m.showStoreRow).toBe(false);
-    show(m);
-    m.decideStoreArm();
-    expect(storeRow(m)).toBeNull();
-    expect(experimentMocks.uiAssignment).toHaveBeenCalledTimes(2);
-  });
-
-  it("decides again for the account a portal sign-in brings, once its groups load", () => {
-    experimentMocks.uiAssignment.mockReturnValue(arm("store_row"));
-    const m = shownLobby();
-    m.decideStoreArm();
-    expect(storeRow(m)).not.toBeNull();
-
-    // The old account's row goes, and nothing is decided while the new
-    // account's groups load (uiAssignment says null then).
-    m.onSessionReauth();
-    experimentMocks.uiAssignment.mockReturnValue(null);
-    m.decideStoreArm();
-    expect(storeRow(m)).toBeNull();
-    expect(experimentMocks.uiAssignment).toHaveBeenCalledOnce();
-
-    experimentMocks.uiAssignment.mockReturnValue(arm("control"));
-    m.onExperimentsChanged();
-    m.decideStoreArm();
-    expect(storeRow(m)).toBeNull();
-    expect(experimentMocks.uiAssignment).toHaveBeenCalledTimes(2);
-    // Each account's arm posts its own exposure.
-    expect(experimentMocks.recordExposure).toHaveBeenCalledTimes(2);
   });
 });
 

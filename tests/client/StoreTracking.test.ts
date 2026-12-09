@@ -458,26 +458,15 @@ describe("sendStoreEvents and peekAuthHeader", () => {
     localStorage.clear();
   });
 
-  it("calls fetch synchronously, keepalive, without Authorization when signed out", () => {
-    const fetchMock = vi.fn(async () => ({ ok: true }));
+  it("sends no store analytics while signed out", () => {
+    const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     expect(peekAuthHeader()).toBe("");
     sendStoreEvents(body);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [
-      string,
-      RequestInit,
-    ];
-    expect(url).toBe(`${getApiBase()}/store/events`);
-    expect(init.keepalive).toBe(true);
-    expect(init.method).toBe("POST");
-    expect(
-      (init.headers as Record<string, string>).Authorization,
-    ).toBeUndefined();
-    expect(JSON.parse(init.body as string)).toEqual(body);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("sends the cached token and makes no refresh call", async () => {
+  it("sends no store analytics or refresh while signed in", async () => {
     const token = jwt();
     vi.stubGlobal(
       "fetch",
@@ -491,13 +480,7 @@ describe("sendStoreEvents and peekAuthHeader", () => {
     vi.stubGlobal("fetch", fetchMock);
     expect(peekAuthHeader()).toBe(`Bearer ${token}`);
     sendStoreEvents(body);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const init = (
-      fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-    )[1];
-    expect((init.headers as Record<string, string>).Authorization).toBe(
-      `Bearer ${token}`,
-    );
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("keeps the token until 30 seconds before it expires", async () => {

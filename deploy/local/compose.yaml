@@ -1,0 +1,42 @@
+name: openfront
+
+services:
+  game:
+    image: ${OPENFRONT_IMAGE:-local/openfront:local-only}
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-192.168.8.100}:${HTTP_PORT:-18080}:80"
+    cap_add:
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      API_KEY: ${API_KEY:?Set API_KEY in .env before starting}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN in .env before starting}
+      GAME_ENV: dev
+      DOMAIN: localhost
+      NUM_WORKERS: "1"
+      INSTANCE_LETTER: a
+      CDN_BASE: ""
+      LOCAL_DATABASE_PATH: /var/lib/openfront/local.sqlite
+    volumes:
+      - data:/var/lib/openfront
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl --fail --silent http://127.0.0.1:8787/health && curl --fail --silent http://127.0.0.1/api/health
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    cpus: 2
+    mem_limit: 2g
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  data:

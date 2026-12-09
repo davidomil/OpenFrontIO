@@ -150,11 +150,14 @@ describe("archive retries", () => {
     expect(log.error.mock.calls[0][0]).toContain("409");
   });
 
-  test("a missing API config logs instead of rejecting", async () => {
+  test("archives locally without an outside domain configuration", async () => {
     vi.stubEnv("DOMAIN", "");
+    fetchMock.mockResolvedValue(respond(200));
     await expect(archive(record)).resolves.toBeUndefined();
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(log.error).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "http://127.0.0.1:8787/game/abcd1234",
+    );
+    expect(log.error).not.toHaveBeenCalled();
   });
 
   test("a record without info logs instead of rejecting", async () => {

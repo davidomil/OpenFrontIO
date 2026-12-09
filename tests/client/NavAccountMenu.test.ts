@@ -122,7 +122,7 @@ describe("nav-account-menu", () => {
     expect(menu()).toBeNull();
   });
 
-  it("offers the subscription item only to subscribers", async () => {
+  it("keeps subscription controls out of local account menus", async () => {
     fireUserMe(userMe());
     await el.updateComplete;
     await click(trigger());
@@ -131,7 +131,6 @@ describe("nav-account-menu", () => {
       "view-account",
       "account-settings",
       "change-username",
-      "scenarios",
       "log-out",
     ]);
     expect(itemKeys()).not.toContain("game-settings");
@@ -140,55 +139,28 @@ describe("nav-account-menu", () => {
     // item as soon as the subscription appears on the session.
     fireUserMe(userMe(true));
     await el.updateComplete;
-    expect(itemKeys()).toContain("subscription");
+    expect(itemKeys()).not.toContain("subscription");
   });
 
-  it("offers the subscription item to a past_due subscriber, to fix billing", async () => {
+  it("omits billing controls from stale subscription data", async () => {
     fireUserMe({
       user: { email: "player@example.com" },
       player: { publicId: "p", pastDueSubscription: { tier: "plutonium" } },
     } as unknown as UserMeResponse);
     await el.updateComplete;
     await click(trigger());
-    expect(itemKeys()).toContain("subscription");
+    expect(itemKeys()).not.toContain("subscription");
   });
 
-  it("offers the scenario editor only with its entitlement, and opens it", async () => {
-    fireUserMe(userMe());
-    await el.updateComplete;
-    await click(trigger());
-    expect(itemKeys()).not.toContain("scenario-editor");
-
+  it("omits external scenario-entitlement controls", async () => {
     fireUserMe({
-      user: { email: "player@example.com" },
-      player: { publicId: "p", scenarioEditor: false },
-    } as unknown as UserMeResponse);
-    await el.updateComplete;
-    expect(itemKeys()).not.toContain("scenario-editor");
-
-    fireUserMe({
-      user: { email: "player@example.com" },
+      user: { local: { username: "Local Player" } },
       player: { publicId: "p", scenarioEditor: true },
     } as unknown as UserMeResponse);
     await el.updateComplete;
-    expect(itemKeys()).toContain("scenario-editor");
-
-    await click(document.querySelector('[data-menu-item="scenario-editor"]')!);
-    expect(window.location.hash).toBe("#scenario-editor");
-    window.location.hash = "";
-  });
-
-  it("offers the scenario browser without the entitlement, and opens it", async () => {
-    fireUserMe({
-      user: { email: "player@example.com" },
-      player: { publicId: "p", scenarioEditor: false },
-    } as unknown as UserMeResponse);
-    await el.updateComplete;
     await click(trigger());
-    const showPage = vi.fn();
-    window.showPage = showPage;
-    await click(document.querySelector('[data-menu-item="scenarios"]')!);
-    expect(showPage).toHaveBeenCalledWith("page-scenarios");
+    expect(itemKeys()).not.toContain("scenario-editor");
+    expect(itemKeys()).not.toContain("scenarios");
   });
 
   it("copies the profile URL and toasts, and hides without a publicId", async () => {
@@ -222,7 +194,7 @@ describe("nav-account-menu", () => {
     }
   });
 
-  it("keeps the menu on CrazyGames, minus log-out and account settings", async () => {
+  it("uses local account settings and logout despite stale CrazyGames state", async () => {
     isOnCrazyGames.mockReturnValue(true);
     getUserProfile.mockResolvedValue({ username: "cg-player" });
     fireUserMe(userMe());
@@ -234,9 +206,8 @@ describe("nav-account-menu", () => {
     // Their username/subscription management still needs reaching…
     expect(itemKeys()).toContain("change-username");
     // …but signing out happens on CrazyGames, not through /auth/logout.
-    expect(itemKeys()).not.toContain("log-out");
-    // Nor are their players asked for an email in account settings.
-    expect(itemKeys()).not.toContain("account-settings");
+    expect(itemKeys()).toContain("log-out");
+    expect(itemKeys()).toContain("account-settings");
   });
 
   it("drops log-out on Steam, where the ticket signs the player back in", async () => {
@@ -251,13 +222,13 @@ describe("nav-account-menu", () => {
     expect(itemKeys()).not.toContain("log-out");
   });
 
-  it("hands CrazyGames guests to the SDK sign-in prompt", async () => {
+  it("keeps guests on the local sign-in form despite stale portal state", async () => {
     isOnCrazyGames.mockReturnValue(true);
     fireUserMe(false);
     await el.updateComplete;
     await click(trigger());
     await click(document.querySelector('[data-menu-item="sign-in"]')!);
-    expect(showAuthPrompt).toHaveBeenCalledTimes(1);
+    expect(showAuthPrompt).not.toHaveBeenCalled();
   });
 
   it("logs out only after the confirmation is accepted", async () => {

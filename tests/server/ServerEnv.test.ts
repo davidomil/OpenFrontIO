@@ -110,16 +110,14 @@ describe("ServerEnv.turnstileSiteKey", () => {
     vi.unstubAllEnvs();
   });
 
-  test("returns value when set", () => {
+  test("does not expose an external challenge key", () => {
     vi.stubEnv("TURNSTILE_SITE_KEY", "site-key");
-    expect(ServerEnv.turnstileSiteKey()).toBe("site-key");
+    expect(ServerEnv.turnstileSiteKey()).toBe("");
   });
 
-  test("throws when unset", () => {
+  test("requires no challenge key for local operation", () => {
     vi.stubEnv("TURNSTILE_SITE_KEY", "");
-    expect(() => ServerEnv.turnstileSiteKey()).toThrow(
-      /TURNSTILE_SITE_KEY not set/,
-    );
+    expect(ServerEnv.turnstileSiteKey()).toBe("");
   });
 });
 
@@ -144,14 +142,19 @@ describe("ServerEnv.jwtIssuer", () => {
     vi.unstubAllEnvs();
   });
 
-  test("maps 'localhost' to http://localhost:8787", () => {
-    vi.stubEnv("DOMAIN", "localhost");
-    expect(ServerEnv.jwtIssuer()).toBe("http://localhost:8787");
+  test("uses the configured local public origin for token identity", () => {
+    vi.stubEnv("PUBLIC_ORIGIN", "http://192.168.8.100:18080");
+    expect(ServerEnv.jwtIssuer()).toBe("http://192.168.8.100:18080/local-api");
   });
 
-  test("derives api.<audience> for non-localhost", () => {
-    vi.stubEnv("DOMAIN", "openfront.io");
-    expect(ServerEnv.jwtIssuer()).toBe("https://api.openfront.io");
+  test("refuses to derive an outside issuer when the public origin is missing", () => {
+    vi.stubEnv("PUBLIC_ORIGIN", "");
+    expect(() => ServerEnv.jwtIssuer()).toThrow("PUBLIC_ORIGIN not set");
+  });
+
+  test("keeps API transport on loopback regardless of public origin", () => {
+    vi.stubEnv("PUBLIC_ORIGIN", "https://games.example.com");
+    expect(ServerEnv.apiBase()).toBe("http://127.0.0.1:8787");
   });
 });
 
@@ -271,10 +274,7 @@ describe("ServerEnv.jwkPublicKey", () => {
     vi.unstubAllGlobals();
   });
 
-  // api.<domain> sits behind a Cloudflare WAF rule that admits game servers
-  // by IP allowlist or by x-api-key. Without the header, a server whose IP
-  // is not allowlisted gets a 403 challenge page instead of the JWKS.
-  test("sends x-api-key with the JWKS fetch", async () => {
+  test("loads the signing key from the local API with server credentials", async () => {
     vi.stubEnv("DOMAIN", "openfront.io");
     vi.stubEnv("API_KEY", "test-api-key");
     const key = { alg: "EdDSA", crv: "Ed25519", kty: "OKP", x: "abc" };
@@ -285,7 +285,7 @@ describe("ServerEnv.jwkPublicKey", () => {
 
     await expect(ServerEnv.jwkPublicKey()).resolves.toEqual(key);
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://api.openfront.io/.well-known/jwks.json",
+      "http://127.0.0.1:8787/.well-known/jwks.json",
       { headers: { "x-api-key": "test-api-key" }, redirect: "error" },
     );
   });

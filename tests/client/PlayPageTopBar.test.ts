@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// Layout tests do not depend on account cosmetics or a catalog request.
+vi.mock("../../src/client/Cosmetics", async (original) => ({
+  ...(await original<typeof import("../../src/client/Cosmetics")>()),
+  getPlayerCosmetics: vi.fn(async () => ({})),
+  getCosmeticsHash: vi.fn(async () => null),
+}));
+
 const { isOnCrazyGames } = vi.hoisted(() => ({
   isOnCrazyGames: vi.fn(() => false),
 }));
@@ -27,6 +34,7 @@ vi.stubGlobal(
   },
 );
 
+import { navNotifications } from "../../src/client/components/NavNotificationsController";
 import { PlayPage } from "../../src/client/components/PlayPage";
 
 describe("play-page mobile top bar", () => {
@@ -39,10 +47,18 @@ describe("play-page mobile top bar", () => {
     el = document.createElement("play-page") as PlayPage;
     document.body.appendChild(el);
     await el.updateComplete;
+    await Promise.all(
+      [
+        ...el.querySelectorAll<
+          HTMLElement & { updateComplete: Promise<unknown> }
+        >("nav-utility-icons, nav-account-menu, cosmetic-background"),
+      ].map((child) => child.updateComplete),
+    );
   }
 
   afterEach(() => {
     el?.remove();
+    navNotifications.reset();
     vi.clearAllMocks();
     isOnCrazyGames.mockReturnValue(false);
   });
@@ -77,24 +93,12 @@ describe("play-page mobile top bar", () => {
   describe("top strip layout", () => {
     beforeEach(mount);
 
-    it("marks the top strip as group/strip for descendant streaming-live overrides", () => {
-      const strip = el.querySelector(".group\\/strip");
-      expect(strip).not.toBeNull();
-      expect(strip?.className).toContain(
-        "lg:has-[.streaming-live]:grid-cols-[2fr_1fr]",
-      );
-
-      const streamingNow = strip!.querySelector("streaming-now");
-      expect(streamingNow).not.toBeNull();
-      expect(strip!.matches(":has(.streaming-live)")).toBe(false);
-
-      streamingNow!.classList.add("streaming-live");
-      expect(strip!.matches(":has(.streaming-live)")).toBe(true);
+    it("keeps identity controls without external streams or promotions", () => {
+      expect(el.querySelector("username-input")).not.toBeNull();
+      expect(el.querySelector("game-mode-selector")).not.toBeNull();
       expect(
-        el.querySelector(
-          ":where(.group\\/strip):has(.streaming-live) username-input",
-        ),
-      ).not.toBeNull();
+        el.querySelector("streaming-now, steam-wishlist, jj-banner, news-box"),
+      ).toBeNull();
     });
   });
 });

@@ -118,34 +118,12 @@ describe("nav notification menu", () => {
     expect(document.querySelector('[role="menu"]')).toBeNull();
   });
 
-  it("routes friend requests to the existing Friends tab", async () => {
+  it("keeps unavailable Friends requests out of the local notification menu", async () => {
     const element = await mount();
     const menu = await openMenu(element);
-    const friendRow = Array.from(menu.querySelectorAll("button")).find(
-      (button) => button.textContent?.includes("friend"),
-    )!;
-
-    friendRow.click();
-    await element.updateComplete;
-
-    expect(window.location.hash).toBe("#modal=account&tab=friends");
-    expect(markVersionSeen).not.toHaveBeenCalled();
-    expect(closeMobileSidebar).toHaveBeenCalled();
-  });
-
-  it("formats request dates with the language selected in the app", async () => {
-    const dateSpy = vi
-      .spyOn(Date.prototype, "toLocaleDateString")
-      .mockReturnValue("2 oct. 2026");
-    const element = await mount();
-    const menu = await openMenu(element);
-
-    expect(menu.textContent).toContain("2 oct. 2026");
-    expect(dateSpy).toHaveBeenCalledWith("fr", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
+    expect(menu.textContent).not.toContain("notifications.friend_request");
+    expect(menu.textContent).not.toContain("friend.1234");
+    expect(menu.querySelector('a[href*="friends"]')).toBeNull();
   });
 
   it("closes when a game starts, since hiding the nav cannot reach its body portal", async () => {

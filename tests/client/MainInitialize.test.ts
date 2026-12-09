@@ -10,7 +10,6 @@ import { EventBus } from "@openfront/shared/EventBus";
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { ClientEnv } from "../../src/client/ClientEnv";
 import type { DesktopSessionState } from "../../src/client/DesktopShell";
 import { GameModeSelector } from "../../src/client/GameModeSelector";
 import { loadModal } from "../../src/client/LazyModals";
@@ -327,9 +326,8 @@ describe("Client.initialize() booted from Main.ts module scope", () => {
   it("runs the signed-out boot: onUserMe(false) and the missing-version warn", () => {
     // renderNavVersion() === 0 branch (line 411).
     expect(warnSpy).toHaveBeenCalledWith("Game version element not found");
-    // userAuth() === false → onUserMe(false) (line 735), which flips the ad
-    // entitlement on for a signed-out web player.
-    expect(window.adsEnabled).toBe(true);
+    // Local sessions never enable advertising.
+    expect(window.adsEnabled).toBe(false);
   });
 
   it("clears the stale achievements.pushed record", () => {
@@ -538,18 +536,25 @@ describe("Client.initialize() booted from Main.ts module scope", () => {
     }
   }, 15_000);
 
-  it("logs the player id when a retry lands a signed-in userMe", async () => {
-    mocks.retrySteamSignIn.mockResolvedValueOnce({
-      jwt: "jwt",
-      claims: {},
-    });
+  it("broadcasts the local profile when a session retry succeeds", async () => {
+    const changed = vi.fn();
+    document.addEventListener("userMeResponse", changed);
+    mocks.retrySteamSignIn.mockResolvedValueOnce({ jwt: "jwt", claims: {} });
     mocks.getUserMe.mockResolvedValueOnce(userMeFixture());
-    document.dispatchEvent(new CustomEvent("desktop-session-retry"));
-    await vi.waitFor(() =>
-      expect(logSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Your player ID is public-id-1"),
-      ),
-    );
+    try {
+      document.dispatchEvent(new CustomEvent("desktop-session-retry"));
+      await vi.waitFor(() =>
+        expect(changed).toHaveBeenCalledWith(
+          expect.objectContaining({
+            detail: expect.objectContaining({
+              player: expect.objectContaining({ publicId: "public-id-1" }),
+            }),
+          }),
+        ),
+      );
+    } finally {
+      document.removeEventListener("userMeResponse", changed);
+    }
   });
 
   /**
@@ -594,7 +599,8 @@ describe("Client.initialize() booted from Main.ts module scope", () => {
       ServerList.resetServerList();
       await ServerList.ensureServerList();
       if (!reachable) await ServerList.retryServerList();
-      expect(ServerList.backendUnreachableConfirmed()).toBe(!reachable);
+      expect(ServerList.backendUnreachableConfirmed()).toBe(false);
+      // This installation does not consult an outside server registry.
     }
 
     beforeAll(async () => {
@@ -1056,51 +1062,35 @@ describe("Client.initialize() booted from Main.ts module scope", () => {
       }
     }, 10_000);
 
-    it("routes Turnstile error alert through translateText with the error code", async () => {
-      const prevGameEnv = (window as any).BOOTSTRAP_CONFIG.gameEnv;
-      const prevTurnstile = (window as any).turnstile;
+    it("joins locally without invoking a third-party challenge SDK", async () => {
+      const previousTurnstile = (window as any).turnstile;
+      const render = vi.fn();
+      (window as any).turnstile = { render };
       const input = document.querySelector("username-input") as unknown as {
-        canPlay: () => boolean;
+        canPlay(): boolean;
       };
       input.canPlay = () => true;
-
-      let errorCallback: ((code: string) => void) | undefined;
-      (window as any).BOOTSTRAP_CONFIG.gameEnv = "prod";
-      ClientEnv.reset();
-      (window as any).turnstile = {
-        render: (
-          _container: unknown,
-          opts: { "error-callback"?: (code: string) => void },
-        ) => {
-          errorCallback = opts["error-callback"];
-          return "widget-err";
-        },
-        execute: () => errorCallback?.("300030"),
-        remove: () => {},
-      };
-
+      mocks.userAuth.mockResolvedValue(false);
+      mocks.joinLobby.mockClear();
+      mocks.joinLobby.mockReturnValueOnce({
+        prestart: new Promise(() => {}),
+        join: new Promise(() => {}),
+        stop: () => true,
+      });
       try {
         document.dispatchEvent(
           new CustomEvent("join-lobby", {
             detail: { gameID: "turnErr123", source: "public" },
             bubbles: true,
-            cancelable: true,
           }),
         );
-
-        await vi.waitFor(() => {
-          const dialog = document.querySelector("confirm-dialog") as {
-            message?: string;
-          } | null;
-          expect(dialog).not.toBeNull();
-          expect(dialog!.message).toContain("300030");
-        });
+        await vi.waitFor(() =>
+          expect(mocks.joinLobby).toHaveBeenCalledTimes(1),
+        );
+        expect(render).not.toHaveBeenCalled();
       } finally {
-        document.querySelector("confirm-dialog")?.remove();
         document.dispatchEvent(new CustomEvent("leave-lobby"));
-        (window as any).turnstile = prevTurnstile;
-        (window as any).BOOTSTRAP_CONFIG.gameEnv = prevGameEnv;
-        ClientEnv.reset();
+        (window as any).turnstile = previousTurnstile;
       }
     });
   });

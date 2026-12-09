@@ -14,13 +14,7 @@ import type { LeaderboardTribeTable } from "./components/leaderboard/Leaderboard
 import { modalHeader } from "./components/ui/ModalHeader";
 import { translateText } from "./Utils";
 
-const TAB_KEYS = [
-  "players",
-  "players2v2",
-  "playersFfa",
-  "clans",
-  "tribes",
-] as const;
+const TAB_KEYS = ["players", "players2v2", "playersFfa"] as const;
 
 // Tab key -> ladder. "players" predates the 2v2 ladder and stays the 1v1 tab
 // so existing `#modal=leaderboard&tab=players` links keep working. The ladder
@@ -72,8 +66,6 @@ export class LeaderboardModal extends BaseModal {
               : "leaderboard_modal.ranked_ffa_tab",
           ),
         },
-        { key: "clans", label: translateText("leaderboard_modal.clans_tab") },
-        { key: "tribes", label: translateText("leaderboard_modal.tribes_tab") },
       ],
     };
   }

@@ -367,15 +367,15 @@ describe("coordinatorUrl", () => {
     expect(coordinatorUrl(undefined)).toBeNull();
   });
 
-  it("points at the API's lobbies endpoint over wss for the site", () => {
+  it("keeps coordinator transport local for every configured site", () => {
     vi.stubEnv("DOMAIN", "openfront.io");
     vi.stubEnv("LOBBY_COORDINATOR", "api");
     expect(coordinatorUrl("openfront.io")).toBe(
-      "wss://api.openfront.io/cluster/lobbies?site=openfront.io",
+      "ws://127.0.0.1:8787/cluster/lobbies?site=openfront.io",
     );
     vi.stubEnv("DOMAIN", "localhost");
     expect(coordinatorUrl("localhost")).toBe(
-      "ws://localhost:8787/cluster/lobbies?site=localhost",
+      "ws://127.0.0.1:8787/cluster/lobbies?site=localhost",
     );
   });
 });

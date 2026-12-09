@@ -46,7 +46,7 @@ function sessionJwt(): string {
     jti: "some-id",
     sub: "AAAAAAAAAAAAAAAAAAAAAA",
     iat: Math.floor(Date.now() / 1000),
-    iss: "https://api.openfront.dev",
+    iss: "https://openfront.dev/local-api",
     aud: "openfront.dev",
     exp: Math.floor(Date.now() / 1000) + 3600,
   }).encode();
@@ -68,7 +68,7 @@ const DESKTOP_HREF = "app://openfront/index.html#modal=account";
 const WEB_HREF = "https://openfront.dev/#modal=account";
 
 function stubLocation(href: string): { href: string } {
-  const stub = { href, hash: new URL(href).hash };
+  const stub = { href, origin: new URL(href).origin, hash: new URL(href).hash };
   Object.defineProperty(window, "location", {
     configurable: true,
     value: stub,
@@ -276,7 +276,7 @@ describe("provider login on a shell without Steam (Android)", () => {
 
     expect(showInGameAlert).not.toHaveBeenCalled();
     expect(location.href).toBe(
-      `https://api.openfront.dev/auth/login/discord?redirect_uri=${encodeURIComponent(WEB_HREF)}`,
+      `https://openfront.dev/local-api/auth/login/discord?redirect_uri=${encodeURIComponent(WEB_HREF)}`,
     );
   });
 
@@ -335,7 +335,7 @@ describe("provider login on the web", () => {
     void discordLogin();
 
     expect(location.href).toBe(
-      `https://api.openfront.dev/auth/login/discord?redirect_uri=${encodeURIComponent(WEB_HREF)}`,
+      `https://openfront.dev/local-api/auth/login/discord?redirect_uri=${encodeURIComponent(WEB_HREF)}`,
     );
   });
 
@@ -343,7 +343,7 @@ describe("provider login on the web", () => {
     void googleLogin();
 
     expect(location.href).toBe(
-      `https://api.openfront.dev/auth/login/google?redirect_uri=${encodeURIComponent(WEB_HREF)}`,
+      `https://openfront.dev/local-api/auth/login/google?redirect_uri=${encodeURIComponent(WEB_HREF)}`,
     );
   });
 
@@ -359,7 +359,9 @@ describe("provider login on the web", () => {
             status: 200,
           });
         }
-        if (url.startsWith("https://api.openfront.dev/auth/link/google")) {
+        if (
+          url.startsWith("https://openfront.dev/local-api/auth/link/google")
+        ) {
           expect(new Headers(init?.headers).get("Authorization")).toBe(
             `Bearer ${jwt}`,
           );
@@ -380,7 +382,7 @@ describe("provider login on the web", () => {
     );
     expect(linkCall).toBeDefined();
     expect(String(linkCall![0])).toBe(
-      `https://api.openfront.dev/auth/link/google?redirect_uri=${encodeURIComponent(WEB_HREF)}`,
+      `https://openfront.dev/local-api/auth/link/google?redirect_uri=${encodeURIComponent(WEB_HREF)}`,
     );
     expect(location.href).toBe(authorizeUrl);
     expect(openMock).not.toHaveBeenCalled();
@@ -400,8 +402,9 @@ describe("provider login on the web", () => {
 // it and post that to the API instead of the redirect Google refuses inside a
 // WebView.
 describe("Google with the Android shell's native sheet", () => {
-  const API = "https://api.openfront.dev";
+  const API = "https://openfront.dev/local-api";
   let location: {
+    origin: string;
     href: string;
     hash: string;
     reload: ReturnType<typeof vi.fn>;
@@ -435,7 +438,12 @@ describe("Google with the Android shell's native sheet", () => {
 
   beforeEach(() => {
     // stubLocation's, plus the reload both successes end in.
-    location = { href: WEB_HREF, hash: "#modal=account", reload: vi.fn() };
+    location = {
+      href: WEB_HREF,
+      origin: new URL(WEB_HREF).origin,
+      hash: "#modal=account",
+      reload: vi.fn(),
+    };
     Object.defineProperty(window, "location", {
       configurable: true,
       value: location,
@@ -625,9 +633,10 @@ describe("Google with the Android shell's native sheet", () => {
 // OAuth has no Discord session, so both buttons take an authorization code
 // from the shell and post it to the API instead of redirecting.
 describe("Discord with the app's native sign-in", () => {
-  const API = "https://api.openfront.dev";
+  const API = "https://openfront.dev/local-api";
   const OK = { status: "ok", code: "auth-code", codeVerifier: "verifier" };
   let location: {
+    origin: string;
     href: string;
     hash: string;
     reload: ReturnType<typeof vi.fn>;
@@ -660,7 +669,12 @@ describe("Discord with the app's native sign-in", () => {
   }
 
   beforeEach(() => {
-    location = { href: WEB_HREF, hash: "#modal=account", reload: vi.fn() };
+    location = {
+      href: WEB_HREF,
+      origin: new URL(WEB_HREF).origin,
+      hash: "#modal=account",
+      reload: vi.fn(),
+    };
     Object.defineProperty(window, "location", {
       configurable: true,
       value: location,

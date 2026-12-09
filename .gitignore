@@ -38,3 +38,8 @@ records/*
 
 # Built packages (npm run build:cosmetic-preview)
 dist/
+
+# Local deployment bundles and diagnostics are generated artifacts.
+/deploy/local/source.tar.gz
+/deploy/local/openfront-image.tar.gz
+/debug_tooling/

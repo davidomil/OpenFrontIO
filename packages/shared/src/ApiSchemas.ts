@@ -626,6 +626,8 @@ const UserSubscriptionSchema = z.object({
 
 export const UserMeResponseSchema = z.object({
   user: z.object({
+    profile: z.object({ displayName: z.string() }).optional(),
+    local: z.object({ username: z.string() }).optional(),
     discord: DiscordUserSchema.optional(),
     google: GoogleUserSchema.optional(),
     // Sign in with Apple. The email may be Apple's private relay address.

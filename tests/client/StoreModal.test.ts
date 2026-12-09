@@ -19,11 +19,8 @@ import {
 } from "../../src/client/Cosmetics";
 import {
   COSMETICS_CHANGED,
-  publishExperimentsForTest,
   resetExperimentsForTest,
 } from "../../src/client/Experiments";
-import { modalRouter } from "../../src/client/ModalRouter";
-import { initNavigation } from "../../src/client/Navigation";
 import { saleCoversEverything, type StoreModal } from "../../src/client/Store";
 import type { StoreTracker } from "../../src/client/StoreTracking";
 import {
@@ -2483,7 +2480,7 @@ describe("StoreModal on the Play rail", () => {
   });
 });
 
-describe("store analytics", () => {
+describe("local store preview without telemetry", () => {
   Element.prototype.animate ??= () => ({ cancel: () => {} }) as Animation;
 
   type Entry = {
@@ -2528,17 +2525,6 @@ describe("store analytics", () => {
     return fetchSpy.mock.calls
       .filter(([url]) => String(url).endsWith("/store/events"))
       .map(([, init]) => JSON.parse(init.body));
-  }
-  // Impressions and clicks; opens travel in requests of their own.
-  function sent() {
-    return requests()
-      .flatMap((r) => r.events)
-      .filter((e) => e.type !== "open");
-  }
-  function opensSent() {
-    return requests()
-      .flatMap((r) => r.events)
-      .filter((e) => e.type === "open");
   }
 
   beforeEach(() => {
@@ -2611,6 +2597,16 @@ describe("store analytics", () => {
     );
   }
 
+  it("does not transmit opens, clicks or impressions when a preview closes", async () => {
+    const modal = await openStoreOnCosmetic("flags");
+    await focusCard(modal, flag.key);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    setVisible(product(modal, flag.key)!, true);
+    vi.advanceTimersByTime(1000);
+    modal.close();
+    expect(requests()).toEqual([]);
+  });
+
   it("gives every product tile a cosmetic key on every tab", async () => {
     for (const tab of ["packs", "subscriptions", "bundles"] as const) {
       const modal = await openStoreOnTab(tab);
@@ -2654,226 +2650,6 @@ describe("store analytics", () => {
     expect(placementOf(modal, el)).toEqual({ kind: "affiliate" });
   });
 
-  it("records a click with the card's placement when it is activated", async () => {
-    const modal = await openStoreOnCosmetic("flags");
-    await focusCard(modal, flag.key);
-    (modal as unknown as { tracker: { flush(): void } }).tracker.flush();
-    expect(sent()).toEqual([
-      {
-        type: "click",
-        item: flag.key,
-        placement: { kind: "tab", tab: "cosmetics", subTab: "flags" },
-      },
-    ]);
-  });
-
-  it("does not count a preview from inside a bundle's contents as a click", async () => {
-    const modal = await openStoreOnCosmetic("flags");
-    const dialog = document.createElement("pack-contents-dialog");
-    modal.appendChild(dialog);
-    dialog.dispatchEvent(
-      new CustomEvent("open-cosmetic-preview", {
-        detail: flag,
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    dialog.remove();
-    const tracker = (modal as unknown as { tracker: { flush(): void } })
-      .tracker;
-    tracker.flush();
-    expect(sent()).toEqual([]);
-    await focusCard(modal, flag.key);
-    tracker.flush();
-    expect(sent()).toEqual([
-      {
-        type: "click",
-        item: flag.key,
-        placement: { kind: "tab", tab: "cosmetics", subTab: "flags" },
-      },
-    ]);
-  });
-
-  it("flushes queued events when the store closes", async () => {
-    const modal = await openStoreOnCosmetic("flags");
-    await focusCard(modal, flag.key);
-    expect(sent()).toEqual([]);
-    modal.close();
-    expect(sent()).toHaveLength(1);
-  });
-
-  it("takes the entry point out of the URL once the open is counted", async () => {
-    initNavigation();
-    modalRouter.register("store", {
-      tag: "store-modal",
-      pageId: "page-item-store",
-    });
-    store = document.createElement("store-modal") as StoreModal;
-    store.id = "page-item-store";
-    store.inline = true;
-    store.className = "hidden page-content";
-    document.body.appendChild(store);
-    await store.updateComplete;
-    try {
-      history.replaceState(
-        null,
-        "",
-        "/#modal=store&tab=packs&from=news_banner",
-      );
-      expect(modalRouter.routeFromHash()).toBe(true);
-      await vi.waitFor(() =>
-        expect(window.location.hash).toBe("#modal=store&tab=packs"),
-      );
-      store.close();
-      expect(opensSent()).toEqual([{ type: "open", source: "news_banner" }]);
-    } finally {
-      window.showPage?.("page-play");
-      history.replaceState(null, "", "/");
-    }
-  });
-
-  it("drops from= routed into the open store, without a second open", async () => {
-    initNavigation();
-    modalRouter.register("store", {
-      tag: "store-modal",
-      pageId: "page-item-store",
-    });
-    store = document.createElement("store-modal") as StoreModal;
-    store.id = "page-item-store";
-    store.inline = true;
-    store.className = "hidden page-content";
-    document.body.appendChild(store);
-    await store.updateComplete;
-    try {
-      history.replaceState(null, "", "/#modal=store&tab=cosmetics");
-      expect(modalRouter.routeFromHash()).toBe(true);
-      await vi.waitFor(() => expect(store!.isOpen()).toBe(true));
-      await Promise.resolve();
-
-      // A Buy the player can't afford: the dialog sends the open store to
-      // Packs with its entry point.
-      history.replaceState(
-        null,
-        "",
-        "/#modal=store&tab=packs&from=insufficient_currency",
-      );
-      expect(modalRouter.routeFromHash()).toBe(true);
-      await vi.waitFor(() =>
-        expect(window.location.hash).toBe("#modal=store&tab=packs"),
-      );
-      store.close();
-      expect(opensSent()).toEqual([{ type: "open", source: "link" }]);
-    } finally {
-      window.showPage?.("page-play");
-      history.replaceState(null, "", "/");
-    }
-  });
-
-  it("counts one open per opening, with its entry point", async () => {
-    store = document.createElement("store-modal") as StoreModal;
-    store.inline = true;
-    document.body.appendChild(store);
-    await store.updateComplete;
-
-    // A store link: the router's showPage open() with no args, then
-    // open(args) in the same task. One open, from the link's entry point.
-    store.open();
-    store.open({ tab: "packs", from: "insufficient_currency" });
-    await Promise.resolve();
-    // A later router call on the open store is the same opening.
-    store.open({ tab: "packs", from: "news_banner" });
-    await Promise.resolve();
-    store.close();
-    expect(opensSent()).toEqual([
-      { type: "open", source: "insufficient_currency" },
-    ]);
-    // Opens never share a request with impressions or clicks.
-    for (const r of requests()) {
-      const types = new Set(r.events.map((e) => e.type === "open"));
-      expect(types.size).toBe(1);
-    }
-
-    // The menu's Store button: open() alone.
-    store.open();
-    await Promise.resolve();
-    store.close();
-    // A store URL with no entry point (a reload, a shared link).
-    store.open({ modal: "store", tab: "packs" });
-    await Promise.resolve();
-    store.close();
-    expect(opensSent().map((e) => e.source)).toEqual([
-      "insufficient_currency",
-      "nav",
-      "link",
-    ]);
-  });
-
-  it("records an impression after a second in view, and again after a reopen", async () => {
-    initNavigation();
-    const modal = await openStoreOnCosmetic("flags");
-    modal.classList.add("page-content");
-    const el = product(modal, flag.key)!;
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-
-    setVisible(el, true);
-    vi.advanceTimersByTime(1000);
-    modal.close();
-    expect(modal.classList.contains("hidden")).toBe(true);
-    expect(sent()).toEqual([
-      {
-        type: "impression",
-        item: flag.key,
-        placement: { kind: "tab", tab: "cosmetics", subTab: "flags" },
-      },
-    ]);
-
-    // Closing hides the store with display: none, so the browser reports the
-    // card as not intersecting, then intersecting again on reopen.
-    setVisible(el, false);
-    modal.open({ tab: "cosmetics" });
-    await modal.updateComplete;
-    setVisible(el, true);
-    vi.advanceTimersByTime(1000);
-    modal.close();
-    expect(sent().filter((e) => e.type === "impression")).toHaveLength(2);
-  });
-
-  it("follows a reused card element to its new item", async () => {
-    resolvedCatalog = [red, flag];
-    const modal = await openStoreOnCosmetic("patterns");
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const first = modal.querySelector<HTMLElement>("[data-store-product]")!;
-    expect(first.dataset.cosmeticKey).toBe(red.key);
-    setVisible(first, true);
-    vi.advanceTimersByTime(1000);
-
-    first.dataset.cosmeticKey = flag.key;
-    (modal as unknown as { requestUpdate(): void }).requestUpdate();
-    await modal.updateComplete;
-    setVisible(first, true);
-    vi.advanceTimersByTime(1000);
-    modal.close();
-    expect(
-      sent()
-        .filter((e) => e.type === "impression")
-        .map((e) => e.item),
-    ).toEqual(["pattern:stripes", flag.key]);
-  });
-
-  it("records a palette click and impression under the pattern card", async () => {
-    const modal = await openStoreOnCosmetic("patterns");
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    setVisible(product(modal, red.key)!, true);
-    vi.advanceTimersByTime(1000);
-    await activateVariant(modal, blue.key);
-    await focusCard(modal, blue.key);
-    modal.close();
-    expect(sent().map((e) => [e.type, e.item])).toEqual([
-      ["impression", "pattern:stripes"],
-      ["click", "pattern:stripes"],
-    ]);
-  });
-
   it("prunes detached cards once per store update, not once per card", async () => {
     const modal = await openStoreOnTab("subscriptions");
     expect(keysOf(modal).length).toBeGreaterThan(1);
@@ -2897,95 +2673,6 @@ describe("store analytics", () => {
   // or a purchase met a changed price) re-renders the open store, and the
   // flash card gets an exposure watcher of its own, so analytics never count
   // the card twice in one page view.
-  it("re-renders on a refetched catalog without counting the flash card twice", async () => {
-    resetExperimentsForTest();
-    const endsAt = new Date(Date.now() + 3_600_000).toISOString();
-    const flashSale = {
-      id: "40",
-      name: "Hot sale",
-      percentOff: 35,
-      endsAt,
-      kind: "flash" as const,
-    };
-    const plain = {
-      patterns: {},
-      flags: {},
-      promotions: [flashSale],
-    } as unknown as Cosmetics;
-    vi.mocked(fetchCosmetics).mockResolvedValue(plain);
-    const zap: ResolvedCosmetic = {
-      ...red,
-      cosmetic: {
-        ...pattern,
-        name: "zap",
-        priceHard: 52,
-        listPriceHard: 80,
-        promotion: flashSale,
-      } as never,
-      key: "pattern:zap:red",
-    };
-    resolvedCatalog = [red, zap];
-    store = document.createElement("store-modal") as StoreModal;
-    store.inline = true;
-    document.body.appendChild(store);
-    await store.updateComplete;
-    store.open({ tab: "cosmetics", sub: "sale" });
-    const modal = store;
-    await vi.waitFor(() =>
-      expect(modal.querySelector("[data-store-flash]")).toBeTruthy(),
-    );
-    const hero = modal.querySelector("[data-store-flash]")!;
-    // Watched by the tracker (its card) and by the exposure watcher (the hero).
-    await vi.waitFor(() =>
-      expect(FakeIO.instances.some((io) => io.observed.has(hero))).toBe(true),
-    );
-    const heroCard = hero.querySelector("[data-store-product]")!;
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    setVisible(heroCard, true);
-    vi.advanceTimersByTime(1000);
-
-    // The Deeper group's catalog lands.
-    const deeper = {
-      ...plain,
-      promotions: [{ ...flashSale, percentOff: 45 }],
-    } as unknown as Cosmetics;
-    vi.mocked(fetchCosmetics).mockResolvedValue(deeper);
-    vi.mocked(resolveCosmetics).mockClear();
-    publishExperimentsForTest(
-      [
-        {
-          key: "daily_deal_depth_1",
-          surface: "flash_sale_depth",
-          variant: "deeper",
-          counted: true,
-        },
-      ],
-      "daily_deal_depth_1.deeper",
-    );
-    document.dispatchEvent(
-      new CustomEvent(COSMETICS_CHANGED, { detail: deeper }),
-    );
-    await vi.waitFor(() =>
-      expect(vi.mocked(resolveCosmetics).mock.calls[0]?.[0]).toBe(deeper),
-    );
-    await modal.updateComplete;
-    expect(modal.querySelector("[data-store-flash]")!.textContent).toContain(
-      "store.flash_sale_hero_title",
-    );
-
-    // Seen again after the re-render: still one impression this page view.
-    setVisible(heroCard, false);
-    setVisible(heroCard, true);
-    vi.advanceTimersByTime(1000);
-    modal.close();
-    expect(
-      sent().filter(
-        (e: { type: string; item: string }) =>
-          e.type === "impression" && e.item === "pattern:zap",
-      ),
-    ).toHaveLength(1);
-    resetExperimentsForTest();
-  });
 
   it("stops watching the flash card for an exposure when the store closes", async () => {
     resetExperimentsForTest();

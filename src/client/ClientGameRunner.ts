@@ -40,8 +40,6 @@ import { rememberAdmitted } from "./AdmittedLobbies";
 import { clearSavedLooks } from "./components/card/SavedLooks";
 import { MapLayerController } from "./controllers/MapLayerController";
 import { cancelPendingResume, setGameInProgress } from "./Cosmetics";
-import { CrowdControlController } from "./crowdcontrol/CrowdControlController";
-import { crowdControl } from "./crowdcontrol/CrowdControlService";
 import { isDesktopShell } from "./DesktopShell";
 import { GameHealth } from "./GameHealth";
 import { GameMetrics } from "./GameMetrics";
@@ -1162,14 +1160,6 @@ async function createClientGame(
       disposeRenderer,
       metrics,
       health,
-      new CrowdControlController(
-        crowdControl(),
-        gameView,
-        eventBus,
-        gameRenderer.transformHandler,
-        glCanvas,
-        () => transport.acceptsIntents(),
-      ),
     );
   } catch (err) {
     soundManager.dispose();
@@ -1238,7 +1228,6 @@ export class ClientGameRunner {
     private disposeRenderer: (() => void) | null = null,
     private metrics: GameMetrics | null = null,
     private health: GameHealth = new GameHealth(),
-    private crowdControl: CrowdControlController | null = null,
   ) {
     this.lastMessageTime = Date.now();
   }
@@ -1309,7 +1298,6 @@ export class ClientGameRunner {
 
     this.renderer.initialize();
     this.input.initialize();
-    this.crowdControl?.start();
     this.worker.start((gu: GameUpdateViewData | ErrorUpdate) => {
       if (this.lobby.gameStartInfo === undefined) {
         throw new Error("missing gameStartInfo");
@@ -1563,7 +1551,6 @@ export class ClientGameRunner {
     // page reload stacked a second live handler on top. Idempotent, like the
     // disposals around it.
     this.input.destroy();
-    this.crowdControl?.stop();
     this.disposeRenderer?.();
     // Terminate the worker even if the runner never started (a lobby left while
     // it was loading), otherwise nothing else would ever stop it. Idempotent.

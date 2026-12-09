@@ -205,7 +205,7 @@ describe("HostLobbyModal scenario", () => {
     );
   });
 
-  it("lists at the scenario's nations, keeps the scenario once listed, and can queue it", () => {
+  it("lists at the scenario's nations and keeps the scenario once listed without paid queuing", () => {
     const { modal } = host();
     modal.handleLobbyInfo(
       new LobbyInfoEvent(
@@ -233,16 +233,14 @@ describe("HostLobbyModal scenario", () => {
 
     modal.showListLobbyDialog = false;
     modal.publiclyListed = true;
-    modal.queuePriceHard = 100;
     render(modal.renderBody(), container);
     expect(
       container.querySelector("lobby-scenario-card")!.onClear,
     ).toBeUndefined();
     expect(container.querySelector("scenario-picker-panel")).toBeNull();
-    // A listed scenario lobby can be paid into the Special queue like any other.
-    const queue = document.createElement("div");
-    render(modal.renderQueueButton(), queue);
-    expect(queue.querySelector("button")).not.toBeNull();
+    expect(
+      container.querySelector("plutonium-icon, insufficient-currency-dialog"),
+    ).toBeNull();
   });
 
   it("follows the lobby's scenario from lobby info", () => {

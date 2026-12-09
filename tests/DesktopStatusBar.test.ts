@@ -190,7 +190,7 @@ describe("the rendered offline state", () => {
     // still show this.
     (window as { openfrontDesktop?: unknown }).openfrontDesktop = {};
     window.BOOTSTRAP_CONFIG = {
-      gameEnv: "dev",
+      gameEnv: "prod",
       numWorkers: 1,
       turnstileSiteKey: "",
       jwtAudience: "test",

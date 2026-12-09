@@ -31,7 +31,7 @@ export class DiscordUserHeader extends LitElement {
   }
 
   render() {
-    const defaultAvatar = "https://cdn.discordapp.com/embed/avatars/0.png";
+    const defaultAvatar = "/images/Favicon.svg";
     const imgSrc = this.avatarUrl ?? defaultAvatar;
     return html`
       <div class="flex items-center gap-2">

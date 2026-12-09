@@ -41,6 +41,12 @@ describe("isSteamPrimaryUser", () => {
 
 describe("hasLinkedIdentity", () => {
   it.each<[string, User | undefined, boolean]>([
+    ["local", { local: { username: "Local Player" } }, true],
+    [
+      "profile without password credential",
+      { profile: { displayName: "Player" } },
+      true,
+    ],
     ["discord", { discord }, true],
     ["google", { google }, true],
     ["apple", { apple }, true],
@@ -84,6 +90,12 @@ describe("responseHasLinkedIdentity", () => {
   });
 
   it.each<[string, User, boolean]>([
+    ["local", { local: { username: "Local Player" } }, true],
+    [
+      "profile without password credential",
+      { profile: { displayName: "Player" } },
+      true,
+    ],
     ["discord", { discord }, true],
     // Absorbed from the retired tests/HasLinkedAccount.test.ts: a Google
     // login sets user.google and neither discord nor email, so it must count

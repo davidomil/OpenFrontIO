@@ -1,3 +1,4 @@
+import { compileSchema } from "@openfront/engine-api/CompileSchema";
 import { z } from "zod";
 
 /**
@@ -49,7 +50,7 @@ export interface Versioned {
   d: unknown;
 }
 
-export const VersionedSchema = z.compile(
+export const VersionedSchema = compileSchema(
   z.object({
     v: z.number().int(),
     d: z.unknown(),

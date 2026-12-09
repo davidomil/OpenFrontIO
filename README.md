@@ -1,3 +1,27 @@
+# OpenFront local fork
+
+This fork runs OpenFront entirely on your LAN in one Docker Compose service.
+It includes guest games, local username/password accounts, local player
+statistics, archived games, saved games, and local ranked matchmaking.
+SQLite keeps account and game data in a Docker volume.
+
+Profiles keep stable IDs and support identity associations for future OIDC SSO.
+No provider is enabled. See the [local identity model](docs/LocalIdentity.md).
+
+Start with the [local deployment guide](deploy/local/README.md). The default
+address on `webservers` is <http://192.168.8.100:18080>. The runtime rejects
+outgoing server connections and limits browser resources to the same origin.
+An imported image starts without an internet connection. Rebuilding from
+source requires the build dependencies to be available.
+
+Each build offers its corresponding fork source at `/source.tar.gz` and
+retains the upstream code and asset license notices under `/licenses/`.
+
+## Upstream project reference
+
+The material below describes the original project. Use the local deployment
+guide above to install and operate this fork.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="proprietary/images/OpenFrontLogoDark.svg">
@@ -101,25 +125,6 @@ To run just the server with development settings:
 
 ```bash
 npm run start:server-dev
-```
-
-### Connecting to staging or production backends
-
-Sometimes it's useful to connect to production servers when replaying a game, testing user profiles, purchases, or login flow.
-
-> To replay a production game, make sure you're on the same commit that the game you want to replay was executed on, you can find the `gitCommit` value via `https://api.openfront.io/game/[gameId]`.
-> Unfinished games cannot be replayed on localhost.
-
-To connect to staging api servers:
-
-```bash
-npm run dev:staging
-```
-
-To connect to production api servers:
-
-```bash
-npm run dev:prod
 ```
 
 ## 🛠️ Development Tools

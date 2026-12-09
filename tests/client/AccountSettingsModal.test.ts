@@ -11,7 +11,7 @@ vi.mock("../../src/client/Api", async (importOriginal) => ({
 }));
 
 const userMe = {
-  user: {},
+  user: { local: { username: "Local Player" } },
   player: { publicId: "test-player" },
 } as unknown as UserMeResponse;
 
@@ -36,14 +36,15 @@ describe("AccountSettingsModal — identity token sites", () => {
 
   // The modal is in the page from load; the site list is only fetched once a
   // player actually opens account settings.
-  it("does not fetch the site list until the modal is opened", async () => {
+  it("keeps account settings local without third-party identity tokens", async () => {
     expect(getIdentityTokenAudiences).not.toHaveBeenCalled();
 
     modal.open();
 
     await vi.waitFor(() =>
-      expect(modal.querySelector("identity-token-card select")).not.toBeNull(),
+      expect(modal.querySelector("account-settings-panel")).not.toBeNull(),
     );
-    expect(getIdentityTokenAudiences).toHaveBeenCalledTimes(1);
+    expect(modal.querySelector("identity-token-card")).toBeNull();
+    expect(getIdentityTokenAudiences).not.toHaveBeenCalled();
   });
 });

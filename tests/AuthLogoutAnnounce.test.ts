@@ -153,7 +153,7 @@ describe("logOut", () => {
         sub: Buffer.alloc(16, n).toString("base64url"),
         iat: now,
         exp: now + 3600,
-        iss: "https://api.openfront.dev",
+        iss: `${window.location.origin}/local-api`,
         aud: "openfront.dev",
       }),
       "sig",

@@ -5,6 +5,7 @@
  * LocalProcessing.ts.
  */
 
+import "@openfront/engine-api/DisableSchemaJit";
 import { assetUrl } from "@openfront/shared/AssetUrls";
 import { FetchGameMapLoader } from "@openfront/shared/FetchGameMapLoader";
 import { gzipInBrowser } from "./BrowserGzip";

@@ -150,7 +150,7 @@ beforeEach(() => {
   // no openfrontDesktop: this is the web build, where the update and session
   // gates do not exist and reachability is the only one that can fire.
   window.BOOTSTRAP_CONFIG = {
-    gameEnv: "dev",
+    gameEnv: "prod",
     numWorkers: 1,
     turnstileSiteKey: "",
     jwtAudience: "test",
@@ -201,6 +201,25 @@ afterEach(() => {
 });
 
 describe("the multiplayer entry points while the backend is unreachable", () => {
+  it("keeps standalone games usable without probing a server registry", async () => {
+    window.BOOTSTRAP_CONFIG!.gameEnv = "dev";
+    ClientEnv.reset();
+    fetchMock.mockRejectedValue(new TypeError("no outside network"));
+
+    await ensureServerList();
+    await retryServerList();
+    expect(fetchMock).not.toHaveBeenCalled();
+    selector = await mountSelector();
+    clickEveryButton();
+
+    expect(
+      fetchMock.mock.calls.every(([url]) => String(url).startsWith("/maps/")),
+    ).toBe(true);
+    expect(backendUnreachableConfirmed()).toBe(false);
+    expect(joinOpen).toHaveBeenCalled();
+    expect(hostOpen).toHaveBeenCalled();
+  });
+
   it("lets everything through before the first attempt has settled", async () => {
     // The rule that matters most: a player must never be locked out of
     // multiplayer on a suspicion we have not even tested yet. Every page is

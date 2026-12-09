@@ -8,6 +8,7 @@ import { GameEnv, parseGameEnv } from "@openfront/shared/configuration/Env";
 import { generateGameID } from "@openfront/shared/SharedUtil";
 import { JWK } from "jose";
 import { z } from "zod";
+import { localPublicOrigin } from "../local-api/LocalSchemas";
 
 const JwksSchema = z.object({
   keys: z
@@ -64,14 +65,9 @@ export class ServerEnv {
     return n;
   }
   static turnstileSiteKey(): string {
-    const v = process.env.TURNSTILE_SITE_KEY;
-    if (!v) {
-      throw new Error("TURNSTILE_SITE_KEY not set");
-    }
-    return v;
+    return "";
   }
-  // Optional, unlike turnstileSiteKey: a deployment without a key just keeps
-  // the inline Stripe flow off (the store falls back to redirect checkout).
+  // The local client does not activate payment providers.
   static stripePublishableKey(): string | undefined {
     const v = process.env.STRIPE_PUBLISHABLE_KEY;
     if (!v) return undefined;
@@ -110,14 +106,14 @@ export class ServerEnv {
     return process.env.CDN_BASE ?? "";
   }
   static jwtIssuer(): string {
-    const audience = ServerEnv.jwtAudience();
-    return audience === "localhost"
-      ? "http://localhost:8787"
-      : `https://api.${audience}`;
+    return `${localPublicOrigin(process.env.PUBLIC_ORIGIN)}/local-api`;
+  }
+  static apiBase(): string {
+    return "http://127.0.0.1:8787";
   }
   static async jwkPublicKey(): Promise<JWK> {
     if (ServerEnv.publicKey) return ServerEnv.publicKey;
-    const jwksUrl = ServerEnv.jwtIssuer() + "/.well-known/jwks.json";
+    const jwksUrl = ServerEnv.apiBase() + "/.well-known/jwks.json";
     console.log(`Fetching JWKS from ${jwksUrl}`);
     // A redirect would forward x-api-key to the new origin; the JWKS
     // endpoint never redirects, so refuse to follow one.

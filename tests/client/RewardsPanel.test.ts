@@ -172,11 +172,11 @@ describe("<rewards-panel> held rewards", () => {
   // Trust needs an account to attach to, and CrazyGames has no purchases.
   it.each([
     [true, false, "account_modal.reward_held_trust_info"],
-    [true, true, "account_modal.reward_held_trust_info_crazygames"],
+    [true, true, "account_modal.reward_held_trust_info"],
     [false, false, "account_modal.reward_held_trust_info_signed_out"],
-    [false, true, "account_modal.reward_held_trust_info_signed_out_crazygames"],
+    [false, true, "account_modal.reward_held_trust_info_signed_out"],
   ])(
-    "picks the trust note by sign-in (%s) and CrazyGames (%s): %s",
+    "uses local sign-in (%s) regardless of the retired portal SDK (%s): %s",
     async (signedIn, onCrazyGames, key) => {
       vi.mocked(crazyGamesSDK.isOnCrazyGames).mockReturnValue(onCrazyGames);
       const panel = await mount([plutonium("1", "trust")], signedIn);

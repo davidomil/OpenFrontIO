@@ -131,12 +131,12 @@ describe("trustRequiredDialog", () => {
     expect(message(false)).toBe("public_lobby.trust_required_body_signed_out");
   });
 
-  it("never suggests a purchase on CrazyGames, where there is no IAP", () => {
+  it("uses the local trust message regardless of the retired portal SDK", () => {
     isOnCrazyGames.mockReturnValue(true);
     try {
-      expect(message(true)).toBe("public_lobby.trust_required_body_crazygames");
+      expect(message(true)).toBe("public_lobby.trust_required_body");
       expect(message(false)).toBe(
-        "public_lobby.trust_required_body_signed_out_crazygames",
+        "public_lobby.trust_required_body_signed_out",
       );
     } finally {
       isOnCrazyGames.mockReturnValue(false);
@@ -157,4 +157,10 @@ describe("viewerIsSignedIn", () => {
     expect(viewerIsSignedIn(me({}))).toBe(false);
     expect(viewerIsSignedIn(false)).toBe(false);
   });
+});
+
+it("keeps paid boost badges and controls off local public cards", () => {
+  const card = renderCard({ ...lobby(), boosted: true }, true);
+  expect(card.textContent).not.toContain("public_lobby.boosted");
+  expect(card.querySelector("plutonium-icon, purchase-button")).toBeNull();
 });
