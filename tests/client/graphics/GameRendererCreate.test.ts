@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // GameRenderer only uses GameStartingModal as a type, so importing it there
 // never registers the custom element; register it here.
 import { EventBus } from "@openfront/shared/EventBus";
+import fs from "node:fs";
+import path from "node:path";
 import type { Controller } from "../../../src/client/Controller";
 import "../../../src/client/GameStartingModal";
 import {
@@ -46,20 +48,26 @@ const HUD_TAGS = [
   "alert-frame",
   "spawn-timer",
   "immunity-timer",
-  "in-game-promo",
   "tutorial-panel",
   "onboarding-overlay",
 ] as const;
 
 describe("createRenderer", () => {
-  // Serve detached elements from the spy so createRenderer finds each HUD
-  // component without connecting (and rendering) 27 components in jsdom.
+  // Use only elements present in the shipped shell, detached so jsdom does
+  // not connect and render the entire HUD during factory tests.
   const elements = new Map<string, HTMLElement>();
+  let shell: Document;
 
   beforeEach(() => {
+    shell = new DOMParser().parseFromString(
+      fs.readFileSync(path.resolve(__dirname, "../../../index.html"), "utf8"),
+      "text/html",
+    );
     elements.clear();
     for (const tag of HUD_TAGS) {
-      elements.set(tag, document.createElement(tag));
+      if (shell.querySelector(tag)) {
+        elements.set(tag, document.createElement(tag));
+      }
     }
     const original = document.querySelector.bind(document);
     vi.spyOn(document, "querySelector").mockImplementation(
@@ -73,7 +81,8 @@ describe("createRenderer", () => {
     vi.restoreAllMocks();
   });
 
-  it("wires the HUD components and returns a renderer", () => {
+  it("starts the HUD from the shipped shell without promotional elements", () => {
+    expect(shell.querySelector("in-game-promo")).toBeNull();
     const eventBus = new EventBus();
     const game = {
       layers: () => [],
@@ -105,6 +114,7 @@ describe("createRenderer", () => {
 
     expect(renderer).toBeInstanceOf(GameRenderer);
     expect(renderer.transformHandler).toBeDefined();
+    expect(console.error).not.toHaveBeenCalled();
 
     // Settings modal wiring (fed by the shared bus, game view, and visibleAt).
     const settingsModal = elements.get("settings-modal") as SettingsModal;
