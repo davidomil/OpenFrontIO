@@ -91,7 +91,7 @@ absolute paths consistently:
 
 ```sh
 cd /srv/openfront
-cp deploy/sso/.env.example deploy/sso/.env
+cp deploy/sso/settings.example deploy/sso/.env
 chmod 0600 deploy/sso/.env
 sudo install -d -o 1000 -g 1000 -m 0700 /srv/openfront-secrets/sso
 ```
