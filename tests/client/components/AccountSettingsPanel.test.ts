@@ -1,5 +1,6 @@
 import type { UserMeResponse } from "@openfront/shared/ApiSchemas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ClientEnv } from "../../../src/client/ClientEnv";
 import { AccountSettingsPanel } from "../../../src/client/components/AccountSettingsPanel";
 import { ownHiddenLevelBadge } from "../../../src/client/OwnLevelBadge";
 
@@ -45,6 +46,24 @@ function makePlayer(overrides: Partial<UserMePlayer> = {}): UserMePlayer {
 }
 
 describe("AccountSettingsPanel local account", () => {
+  it("explains why SSO-managed account deletion is unavailable", async () => {
+    vi.spyOn(ClientEnv, "ssoEnabled").mockReturnValue(true);
+    const panel = new AccountSettingsPanel();
+    panel.player = makePlayer();
+    panel.user = { profile: { displayName: "SSO Player" } };
+    document.body.appendChild(panel);
+    try {
+      await panel.updateComplete;
+      expect(panel.textContent).toContain("account_modal.sso_managed");
+      expect(
+        panel.querySelector("o-button[variant=danger], delete-account-dialog"),
+      ).toBeNull();
+    } finally {
+      panel.remove();
+      vi.restoreAllMocks();
+    }
+  });
+
   it("omits email marketing and social linking while preserving privacy and deletion", async () => {
     const panel = new AccountSettingsPanel();
     panel.player = makePlayer({

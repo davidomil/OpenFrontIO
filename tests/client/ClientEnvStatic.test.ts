@@ -76,6 +76,14 @@ describe("a page carrying only environment values", () => {
     expect(ClientEnv.jwtIssuer()).toBe("https://openfront.io/local-api");
   });
 
+  it.each([undefined, false, true])(
+    "enables SSO only when the bootstrap boolean is true (%s)",
+    (ssoEnabled) => {
+      window.BOOTSTRAP_CONFIG!.ssoEnabled = ssoEnabled;
+      expect(ClientEnv.ssoEnabled()).toBe(ssoEnabled === true);
+    },
+  );
+
   it("reports no instance id rather than throwing", () => {
     // Only a server that renders the page knows its own instance id. A
     // static page has none, and the API ignores the value anyway

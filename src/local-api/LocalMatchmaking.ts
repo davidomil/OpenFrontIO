@@ -7,7 +7,7 @@ import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
 import { z } from "zod";
 import type { LocalAuth } from "./LocalAuth";
-import type { LocalStore } from "./LocalStore";
+import type { LocalAccount, LocalStore } from "./LocalStore";
 
 type LocalMode = "1v1" | "2v2";
 type QueueMessage =
@@ -112,6 +112,7 @@ interface MatchmakingServices {
   auth: Pick<LocalAuth, "authenticate">;
   store: Pick<LocalStore, "rating">;
   apiKey: string;
+  proxyAccount?: (req: IncomingMessage) => Promise<LocalAccount | null>;
 }
 
 export function attachLocalMatchmaking({
@@ -120,6 +121,7 @@ export function attachLocalMatchmaking({
   auth,
   store,
   apiKey,
+  proxyAccount,
 }: MatchmakingServices): () => void {
   const queue = new LocalMatchmaker();
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 8192 });
@@ -141,7 +143,11 @@ export function attachLocalMatchmaking({
     });
   });
 
-  const upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+  const upgrade = async (
+    req: IncomingMessage,
+    socket: Duplex,
+    head: Buffer,
+  ) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const mode = url.searchParams.get("mode");
     const version = url.searchParams.get("version") ?? undefined;
@@ -152,6 +158,21 @@ export function attachLocalMatchmaking({
     ) {
       socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
       return;
+    }
+    let assertedAccount: LocalAccount | null | undefined;
+    if (proxyAccount) {
+      try {
+        assertedAccount = await proxyAccount(req);
+      } catch {
+        socket.end(
+          "HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n",
+        );
+        return;
+      }
+      if (!assertedAccount) {
+        socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+        return;
+      }
     }
     sockets.handleUpgrade(req, socket, head, (connection) => {
       let client: LocalQueueClient | undefined;
@@ -179,7 +200,11 @@ export function attachLocalMatchmaking({
             return;
           }
           const account = await auth.authenticate(parsed.data.jwt);
-          if (!account || connection.readyState !== WebSocket.OPEN) {
+          if (
+            !account ||
+            (assertedAccount && assertedAccount.id !== account.id) ||
+            connection.readyState !== WebSocket.OPEN
+          ) {
             connection.close(CloseCode.Unauthorized, CloseReason.InvalidToken);
             return;
           }

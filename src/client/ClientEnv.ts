@@ -192,6 +192,9 @@ export class ClientEnv {
   static env(): GameEnv {
     return ClientEnv.get().gameEnv;
   }
+  static ssoEnabled(): boolean {
+    return window.BOOTSTRAP_CONFIG?.ssoEnabled === true;
+  }
   static stripePublishableKey(): string | undefined {
     return ClientEnv.get().stripePublishableKey;
   }

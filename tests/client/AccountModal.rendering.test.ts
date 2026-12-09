@@ -57,6 +57,7 @@ vi.stubGlobal("localStorage", {
 });
 
 import { AccountModal } from "../../src/client/AccountModal";
+import { ClientEnv } from "../../src/client/ClientEnv";
 import { fetchCosmetics } from "../../src/client/Cosmetics";
 
 function makeUserMe(
@@ -97,6 +98,7 @@ describe("AccountModal — rendering", () => {
   afterEach(() => {
     document.body.removeChild(modal);
     vi.clearAllMocks();
+    vi.restoreAllMocks();
     delete (window as { openfrontDesktop?: unknown }).openfrontDesktop;
   });
 
@@ -287,5 +289,24 @@ describe("AccountModal — rendering", () => {
     expect(modal.textContent).toContain("Profile Player");
     expect(modal.textContent).not.toContain("Local account:");
     expect(modal.querySelector("local-account-form")).toBeNull();
+  });
+
+  it("identifies the SSO profile without a local password username", async () => {
+    vi.spyOn(ClientEnv, "ssoEnabled").mockReturnValue(true);
+    await setLoggedInUser(
+      makeUserMe({ profile: { displayName: "SSO Player" } }),
+    );
+    expect(modal.textContent).toContain("SSO Player");
+    expect(modal.textContent).toContain("account_modal.sso_identity");
+    expect(modal.textContent).not.toContain("Local account:");
+    expect(modal.querySelector("local-account-form")).toBeNull();
+  });
+
+  it("explains an unavailable SSO session without showing password login", async () => {
+    vi.spyOn(ClientEnv, "ssoEnabled").mockReturnValue(true);
+    modal.open();
+    await flushOpen();
+    expect(modal.querySelector("local-account-form, input")).toBeNull();
+    expect(modal.textContent).toContain("account_modal.sso_unavailable");
   });
 });

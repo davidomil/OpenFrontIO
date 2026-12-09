@@ -115,6 +115,40 @@ describe("isSessionActive against a real in-memory JWT", () => {
   it("is false with no session at all", () => {
     expect(isSessionActive(ME)).toBe(false);
   });
+
+  it("bootstraps a usable SSO session through refresh without password login", async () => {
+    window.BOOTSTRAP_CONFIG!.ssoEnabled = true;
+    const fetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ jwt: jwtFor(ME), expiresIn: 3600 }), {
+          status: 200,
+        }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    expect(await getAuthHeader()).toBe(`Bearer ${jwtFor(ME)}`);
+    expect(isSessionActive(ME)).toBe(true);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      `${getApiBase()}/auth/refresh`,
+      expect.objectContaining({ method: "POST", credentials: "include" }),
+    );
+  });
+
+  it.each(["login", "register"] as const)(
+    "does not send local %s credentials when SSO is enabled",
+    async (action) => {
+      window.BOOTSTRAP_CONFIG!.ssoEnabled = true;
+      const fetch = vi.fn();
+      vi.stubGlobal("fetch", fetch);
+      expect(
+        await authenticateLocalAccount(action, "Player", "password"),
+      ).toEqual({
+        ok: false,
+        error:
+          "This server uses single sign-on. Local password sign-in is unavailable.",
+      });
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
   it.each(["login", "register"] as const)(
     "installs a local %s session without a second exchange",
     async (action) => {

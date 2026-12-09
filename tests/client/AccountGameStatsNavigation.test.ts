@@ -66,6 +66,7 @@ vi.mock("../../src/client/CrazyGamesSDK", () => ({
 
 vi.mock("src/client/ClientEnv", () => ({
   ClientEnv: {
+    ssoEnabled: () => false,
     workerPath: vi.fn(() => "w0"),
     // The profile header's copy-link button builds its URL from this; the web
     // answer is the document itself (see deriveShareBase).

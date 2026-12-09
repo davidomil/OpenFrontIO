@@ -1,0 +1,40 @@
+{
+    admin off
+    auto_https off
+    persist_config off
+}
+
+:{$OPENFRONT_PROXY_PORT} {
+    bind 127.0.0.1
+    route {
+        header >Cache-Control "private, no-store"
+        @wrong_host not host {$OPENFRONT_HOST}
+        respond @wrong_host 421
+
+        request_header -X-Authentik-*
+        request_header -X-OpenFront-Proxy-Key
+        request_header -X-Api-Key
+        request_header -Forwarded
+        request_header -X-Forwarded-*
+
+        reverse_proxy /outpost.goauthentik.io/* {$AUTHENTIK_UPSTREAM} {
+            header_up Host {$OPENFRONT_HOST}
+            header_up X-Forwarded-Host {$OPENFRONT_HOST}
+            header_up X-Forwarded-Proto https
+        }
+        forward_auth {$AUTHENTIK_UPSTREAM} {
+            uri /outpost.goauthentik.io/auth/caddy
+            header_up Host {$OPENFRONT_HOST}
+            header_up X-Forwarded-Host {$OPENFRONT_HOST}
+            header_up X-Forwarded-Proto https
+            header_up X-Original-URL https://{$OPENFRONT_HOST}{uri}
+            copy_headers X-Authentik-Jwt X-Authentik-Meta-App
+        }
+        reverse_proxy {$OPENFRONT_UPSTREAM} {
+            header_up Host {$OPENFRONT_HOST}
+            header_up X-Forwarded-Host {$OPENFRONT_HOST}
+            header_up X-Forwarded-Proto https
+            header_up X-OpenFront-Proxy-Key {env.OPENFRONT_PROXY_KEY}
+        }
+    }
+}

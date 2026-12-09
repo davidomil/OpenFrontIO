@@ -377,7 +377,13 @@ export class AccountModal extends BaseModal {
       <p>
         ${user?.profile?.displayName ?? this.userMeResponse?.player.username ?? ""}
       </p>
-      ${user?.local === undefined ? nothing : html`<p>Local account: ${user.local.username}</p>`}
+      ${
+        ClientEnv.ssoEnabled()
+          ? html`<p>${translateText("account_modal.sso_identity")}</p>`
+          : user?.local === undefined
+            ? nothing
+            : html`<p>Local account: ${user.local.username}</p>`
+      }
     </div>`;
   }
 
@@ -438,6 +444,11 @@ export class AccountModal extends BaseModal {
   }
 
   private renderLoginOptions() {
+    if (ClientEnv.ssoEnabled()) {
+      return html`<p role="status" class="p-6 text-white/70">
+        ${translateText("account_modal.sso_unavailable")}
+      </p>`;
+    }
     return html`<local-account-form></local-account-form>`;
   }
 

@@ -30,6 +30,13 @@ export async function authenticateLocalAccount(
   username: string,
   password: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (ClientEnv.ssoEnabled()) {
+    return {
+      ok: false,
+      error:
+        "This server uses single sign-on. Local password sign-in is unavailable.",
+    };
+  }
   await __refreshPromise;
   try {
     const response = await fetch(`${getApiBase()}/auth/${action}`, {

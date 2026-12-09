@@ -32,6 +32,7 @@ vi.mock("../../src/client/Utils", () => ({
 }));
 
 import type { UserMeResponse } from "@openfront/shared/ApiSchemas";
+import { ClientEnv } from "../../src/client/ClientEnv";
 import { NavAccountMenu } from "../../src/client/components/NavAccountMenu";
 import { gamePortal } from "../../src/client/GamePortal";
 import { updateAccountNavButton } from "../../src/client/NavAccountButton";
@@ -67,6 +68,7 @@ describe("nav-account-menu", () => {
   afterEach(() => {
     el.remove();
     vi.clearAllMocks();
+    vi.restoreAllMocks();
     isOnCrazyGames.mockReturnValue(false);
     delete (window as { openfrontDesktop?: unknown }).openfrontDesktop;
     getUserProfile.mockResolvedValue(null);
@@ -246,6 +248,58 @@ describe("nav-account-menu", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(logOut).toHaveBeenCalledTimes(1);
   });
+
+  it.each([false, true])(
+    "finishes local logout before leaving the page (SSO %s)",
+    async (ssoEnabled) => {
+      vi.spyOn(ClientEnv, "ssoEnabled").mockReturnValue(ssoEnabled);
+      const originalLocation = Object.getOwnPropertyDescriptor(
+        window,
+        "location",
+      )!;
+      const assign = vi.fn();
+      const reload = vi.fn();
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: { assign, reload },
+      });
+      let finish!: () => void;
+      logOut.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      );
+      try {
+        fireUserMe({
+          user: { profile: { displayName: "SSO Player" } },
+          player: { publicId: "p" },
+        } as UserMeResponse);
+        await el.updateComplete;
+        await click(trigger());
+        expect(itemKeys()).toContain("change-username");
+        await click(document.querySelector('[data-menu-item="log-out"]')!);
+        await vi.waitFor(() => expect(logOut).toHaveBeenCalledOnce());
+        expect(assign).not.toHaveBeenCalled();
+        expect(reload).not.toHaveBeenCalled();
+        finish();
+        await vi.waitFor(() => {
+          if (ssoEnabled) {
+            expect(assign).toHaveBeenCalledExactlyOnceWith(
+              "/outpost.goauthentik.io/sign_out",
+            );
+            expect(reload).not.toHaveBeenCalled();
+          } else {
+            expect(reload).toHaveBeenCalledOnce();
+            expect(assign).not.toHaveBeenCalled();
+          }
+        });
+      } finally {
+        finish?.();
+        Object.defineProperty(window, "location", originalLocation);
+      }
+    },
+  );
 
   it("seeds itself from the cached auth state when created late", async () => {
     // Auth resolves once, early. A menu mounted afterwards never sees the

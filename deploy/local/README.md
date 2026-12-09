@@ -5,8 +5,8 @@ storage in one Docker Compose service. Players use
 <http://192.168.8.100:18080>. The API and game workers communicate over the
 container's loopback interface.
 
-Local username/password accounts retain player statistics, match history,
-ratings, replays, and saved games. Players can create LAN lobbies or join
+In the default password mode, local accounts retain player statistics, match
+history, ratings, replays, and saved games. Players can create LAN lobbies or join
 local 1v1 and 2v2 matchmaking. Matchmaking uses only the players on this
 installation and separates different game builds.
 
@@ -16,8 +16,14 @@ It uses no OpenFront account, matchmaking, storage, or asset service.
 
 Gameplay profiles keep stable private and public UUIDs independently from
 password credentials. The [local identity model](../../docs/LocalIdentity.md)
-also supports exact issuer/subject mappings for future OIDC work. Provider
-discovery, callbacks, and OIDC sign-in are not enabled.
+also supports the implemented Authentik proxy SSO mode. To require SSO for the
+whole application, use the [SSO Compose overlay](../sso/README.md). That mode
+replaces the LAN port with loopback-only backend access and disables local
+password login and registration. It uses an existing Authentik installation;
+the application does not perform provider discovery or handle OIDC callbacks.
+
+This guide describes the standalone LAN/password deployment. Use only the SSO
+guide's combined Compose command when deploying behind its SSO gateway.
 
 The container rejects new outgoing IPv4 and IPv6 connections. It also blocks
 Docker's DNS forwarding address. Replies to incoming LAN connections remain
@@ -29,13 +35,13 @@ the game origin, including its exact WebSocket origin.
 ## Install from the offline bundle
 
 The host needs Docker Engine and the Docker Compose plugin. These instructions
-use `/home/david/openfront` on `webservers` as the deployment directory.
+use `/srv/openfront` as the deployment directory.
 
 Copy `openfront-image.tar.gz`, `compose.yaml`, and this README into that
 directory. Keep the image checksum with the bundle. Load the image:
 
 ```sh
-cd /home/david/openfront
+cd /srv/openfront
 docker load -i openfront-image.tar.gz
 ```
 
@@ -57,7 +63,8 @@ docker compose up -d --wait --wait-timeout 120
 ```
 
 Compose uses the already loaded `local/openfront:local-only` image and never
-pulls it. The running application requires no internet service. A source
+pulls it. The standalone LAN application requires no internet service. SSO
+mode also requires its configured Authentik outpost and public ingress. A source
 rebuild requires the base image and npm/OS packages to be available during
 the build. It is a separate preparation step from offline installation.
 

@@ -4,6 +4,7 @@ const authenticate = vi.hoisted(() => vi.fn());
 vi.mock("../../src/client/Auth", () => ({
   authenticateLocalAccount: authenticate,
 }));
+import { ClientEnv } from "../../src/client/ClientEnv";
 import { LocalAccountForm } from "../../src/client/components/LocalAccountForm";
 
 describe("local account form", () => {
@@ -22,7 +23,18 @@ describe("local account form", () => {
       "local-password";
   });
 
-  afterEach(() => view.remove());
+  afterEach(() => {
+    view.remove();
+    vi.restoreAllMocks();
+  });
+
+  it("renders no password login or registration form in SSO mode", async () => {
+    vi.spyOn(ClientEnv, "ssoEnabled").mockReturnValue(true);
+    view.requestUpdate();
+    await view.updateComplete;
+    expect(view.querySelector("form, input, button")).toBeNull();
+    expect(authenticate).not.toHaveBeenCalled();
+  });
 
   it("signs in with a password and tells the page to load the account", async () => {
     authenticate.mockResolvedValue({ ok: true });

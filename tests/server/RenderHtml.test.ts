@@ -310,6 +310,7 @@ describe("RenderHtml environment-only render", () => {
   it.each([
     ["gitCommit"],
     ["gameEnv"],
+    ["ssoEnabled"],
     ["turnstileSiteKey"],
     ["jwtAudience"],
     // Environment-scoped, so the static per-version page must carry it:
@@ -358,6 +359,7 @@ describe("RenderHtml environment-only render", () => {
         `        cluster: ${JSON.stringify(ServerEnv.cluster())},`,
         '        instanceLetter: "a",',
         '        turnstileSiteKey: "",',
+        "        ssoEnabled: false,",
         '        jwtAudience: "openfront.io",',
         '        stripePublishableKey: "pk_test_abc",',
         '        faroCollectorUrl: "https://faro.example/collect/k",',
@@ -396,4 +398,15 @@ describe("RenderHtml environment-only render", () => {
     expect(bootstrapConfig(html).turnstileSiteKey).toBe("");
     expect(html).not.toMatch(/<script[^>]+src=["']https?:\/\//);
   });
+
+  it.each([false, true])(
+    "publishes SSO mode as a boolean (%s)",
+    async (enabled) => {
+      vi.stubEnv("PROXY_SSO_ENABLED", String(enabled));
+      const config = bootstrapConfig(
+        await renderHtmlContent(REAL_TEMPLATE, { perServer: false }),
+      );
+      expect(config.ssoEnabled).toBe(enabled);
+    },
+  );
 });

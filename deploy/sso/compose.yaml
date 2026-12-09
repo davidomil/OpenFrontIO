@@ -1,0 +1,69 @@
+# Use with deploy/local/compose.yaml. The override removes its LAN backend port.
+services:
+  game:
+    ports: !override
+      - "127.0.0.1:${SSO_BACKEND_PORT:-18082}:80"
+    environment:
+      PROXY_SSO_ENABLED: "true"
+      PROXY_SSO_ISSUER: ${PROXY_SSO_ISSUER:?Set the exact Authentik provider issuer}
+      PROXY_SSO_AUDIENCE: ${PROXY_SSO_AUDIENCE:?Set the Authentik proxy client ID}
+      PROXY_SSO_GROUP: ${PROXY_SSO_GROUP:?Set the application access group}
+      PROXY_SSO_APPLICATION: ${PROXY_SSO_APPLICATION:?Set the Authentik application slug}
+      PROXY_SSO_CLIENT_SECRET_FILE: /run/secrets/openfront-sso/client-secret
+      PROXY_SSO_PROXY_KEY_FILE: /run/secrets/openfront-sso/proxy-key
+    volumes:
+      - type: bind
+        source: ${SSO_SECRET_DIRECTORY:?Set the private SSO secret directory}
+        target: /run/secrets/openfront-sso
+        read_only: true
+        bind:
+          create_host_path: false
+
+  proxy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    pull_policy: never
+    restart: unless-stopped
+    network_mode: host
+    user: "1000:1000"
+    entrypoint: ["/bin/sh", "/etc/openfront/start-proxy.sh"]
+    environment:
+      OPENFRONT_PROXY_PORT: ${SSO_PROXY_PORT:-18080}
+      OPENFRONT_HOST: ${SSO_HOST:?Set the public application hostname}
+      OPENFRONT_UPSTREAM: 127.0.0.1:${SSO_BACKEND_PORT:-18082}
+      AUTHENTIK_UPSTREAM: ${AUTHENTIK_UPSTREAM:?Set the local Authentik outpost address}
+    volumes:
+      - type: bind
+        source: ${SSO_CONFIGURATION_DIRECTORY:?Set the SSO proxy configuration directory}/Caddyfile
+        target: /etc/openfront/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${SSO_CONFIGURATION_DIRECTORY:?Set the SSO proxy configuration directory}/start-proxy.sh
+        target: /etc/openfront/start-proxy.sh
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${SSO_SECRET_DIRECTORY:?Set the private SSO secret directory}
+        target: /run/secrets/openfront-sso
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /data:uid=1000,gid=1000,mode=0700
+      - /config:uid=1000,gid=1000,mode=0700
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      game:
+        condition: service_healthy
+    cpus: 0.5
+    mem_limit: 128m
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"

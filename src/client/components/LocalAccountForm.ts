@@ -1,6 +1,7 @@
-import { html, LitElement } from "lit";
+import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { authenticateLocalAccount } from "../Auth";
+import { ClientEnv } from "../ClientEnv";
 
 @customElement("local-account-form")
 export class LocalAccountForm extends LitElement {
@@ -14,7 +15,7 @@ export class LocalAccountForm extends LitElement {
 
   private async submit(event: SubmitEvent) {
     event.preventDefault();
-    if (this.busy) return;
+    if (this.busy || ClientEnv.ssoEnabled()) return;
     const form = event.currentTarget as HTMLFormElement;
     if (!form.reportValidity()) return;
     const data = new FormData(form);
@@ -37,6 +38,7 @@ export class LocalAccountForm extends LitElement {
   }
 
   render() {
+    if (ClientEnv.ssoEnabled()) return nothing;
     return html`
       <form
         @submit=${this.submit}

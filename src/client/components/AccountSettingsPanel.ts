@@ -8,6 +8,7 @@ import {
   type SetVisibilityResult,
 } from "../Api";
 import { clearLocalSession } from "../Auth";
+import { ClientEnv } from "../ClientEnv";
 import { showInGameAlert } from "../InGameModal";
 import { refreshOwnHiddenLevelBadge } from "../OwnLevelBadge";
 import { translateText } from "../Utils";
@@ -207,6 +208,13 @@ export class AccountSettingsPanel extends LitElement {
 
   // Local account deletion requires typed confirmation.
   private renderDeleteAccountCard(): TemplateResult | typeof nothing {
+    if (ClientEnv.ssoEnabled()) {
+      return html`<p
+        class="rounded-xl border border-white/10 bg-white/5 p-6 text-sm text-white/70"
+      >
+        ${translateText("account_modal.sso_managed")}
+      </p>`;
+    }
     return html`
       <div class="bg-white/5 rounded-xl border border-red-500/30 p-6">
         <!-- The button is one line against a two-line block, so centre it
@@ -246,7 +254,7 @@ export class AccountSettingsPanel extends LitElement {
 
   private handleDeleteAccount = async (): Promise<void> => {
     this.deleteDialogOpen = false;
-    if (this.deleteBusy) return;
+    if (this.deleteBusy || ClientEnv.ssoEnabled()) return;
 
     this.deleteBusy = true;
     const result = await deleteAccount();

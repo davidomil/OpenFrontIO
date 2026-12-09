@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalAuth } from "../../src/local-api/LocalAuth";
 import { LocalStore } from "../../src/local-api/LocalStore";
 import { MapPlaylist } from "../../src/server/MapPlaylist";
@@ -45,6 +45,42 @@ describe("local profiles and authentication identities", () => {
     expect(store.accountByOidcIdentity(issuer, subject)).toBeNull();
     const session = await auth.createSession(profile);
     expect(await auth.authenticate(session.jwt)).toEqual(profile);
+  });
+
+  it("creates an external identity and profile atomically and retains them after restart", () => {
+    const profile = store.findOrCreateOidcProfile(issuer, subject, "Alice")!;
+    expect(
+      store.findOrCreateOidcProfile(issuer, subject, "Changed upstream"),
+    ).toEqual(profile);
+    expect(store.passwordIdentity(profile.id)).toBeNull();
+    store.close();
+    store = new LocalStore(path);
+    expect(store.accountByOidcIdentity(issuer, subject)).toEqual(profile);
+  });
+
+  it("does not adopt a matching profile or leave an orphan identity on collision", () => {
+    const original = store.createProfile("Alice")!;
+    expect(store.findOrCreateOidcProfile(issuer, subject, "Alice")).toBeNull();
+    expect(store.accountByOidcIdentity(issuer, subject)).toBeNull();
+    expect(store.accountById(original.id)).toEqual(original);
+    const separate = store.findOrCreateOidcProfile(issuer, subject, "Alicia")!;
+    expect(separate.id).not.toBe(original.id);
+    expect(
+      store.findOrCreateOidcProfile(issuer, "other-subject", "Alicia"),
+    ).toBeNull();
+    expect(() => store.findOrCreateOidcProfile("", subject, "Bobby")).toThrow();
+    expect(store.createProfile("Bobby")).not.toBeNull();
+  });
+
+  it("rolls back the new profile when storing its identity fails", () => {
+    vi.spyOn(store, "linkOidcIdentity").mockImplementationOnce(() => {
+      throw new Error("Identity write failed");
+    });
+    expect(() =>
+      store.findOrCreateOidcProfile(issuer, subject, "Alice"),
+    ).toThrow("Identity write failed");
+    expect(store.accountByOidcIdentity(issuer, subject)).toBeNull();
+    expect(store.createProfile("Alice")).not.toBeNull();
   });
 
   it("keeps the original password login name independent from the display name", async () => {

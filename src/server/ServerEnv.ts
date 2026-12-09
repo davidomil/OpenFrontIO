@@ -67,6 +67,9 @@ export class ServerEnv {
   static turnstileSiteKey(): string {
     return "";
   }
+  static proxySsoEnabled(): boolean {
+    return process.env.PROXY_SSO_ENABLED === "true";
+  }
   // The local client does not activate payment providers.
   static stripePublishableKey(): string | undefined {
     const v = process.env.STRIPE_PUBLISHABLE_KEY;

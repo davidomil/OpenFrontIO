@@ -42,6 +42,7 @@ const clientForksTests = [
   "tests/client/InlineCheckout.test.ts",
   "tests/client/MainInitialize.test.ts",
   "tests/client/Matchmaking.test.ts",
+  "tests/client/NavAccountMenu.test.ts",
   "tests/client/Platform.test.ts",
   // Mocks Utils (translateText) for <purchase-button>, which other client
   // files load too: in a vmThreads worker it could get a PurchaseButton
@@ -293,6 +294,7 @@ export default defineConfig(({ mode }) => {
     turnstileSiteKey: JSON.stringify(
       env.TURNSTILE_SITE_KEY ?? "1x00000000000000000000AA",
     ),
+    ssoEnabled: JSON.stringify(env.PROXY_SSO_ENABLED === "true"),
     jwtAudience: JSON.stringify(env.DOMAIN ?? "localhost"),
     // Dev only: set FARO_COLLECTOR_URL in .env to point a local client at a
     // collector; unset drops the guarded line, exactly as in production.

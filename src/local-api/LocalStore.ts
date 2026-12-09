@@ -240,6 +240,35 @@ export class LocalStore {
     return row ? this.accountById(String(row.account_id)) : null;
   }
 
+  findOrCreateOidcProfile(
+    issuer: string,
+    subject: string,
+    username: string,
+  ): LocalAccount | null {
+    if (!issuer || !subject)
+      throw new Error("OIDC issuer and subject are required");
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const known = this.accountByOidcIdentity(issuer, subject);
+      if (known) {
+        this.db.exec("COMMIT");
+        return known;
+      }
+      const profile = this.createProfile(username);
+      if (!profile) {
+        this.db.exec("ROLLBACK");
+        return null;
+      }
+      if (!this.linkOidcIdentity(profile.id, issuer, subject))
+        throw new Error("OIDC identity was assigned to another profile");
+      this.db.exec("COMMIT");
+      return profile;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
   linkOidcIdentity(
     accountId: string,
     issuer: string,

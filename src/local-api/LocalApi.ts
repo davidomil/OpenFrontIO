@@ -27,12 +27,14 @@ import {
 import { attachLocalMatchmaking } from "./LocalMatchmaking";
 import { LocalCredentialsSchema, LocalUsernameSchema } from "./LocalSchemas";
 import { LocalStore, type LocalAccount } from "./LocalStore";
+import type { ProxyIdentity, ProxySso } from "./ProxySso";
 
 export interface LocalApiOptions {
   store: LocalStore;
   auth: LocalAuth;
   apiKey: string;
   publicOrigin: string;
+  proxySso?: ProxySso;
 }
 
 const catalog = CosmeticsSchema.parse({ patterns: {}, flags: {} });
@@ -49,7 +51,7 @@ const saveMetadata = z.object({
 });
 
 export function createLocalApi(options: LocalApiOptions) {
-  const { store, auth, apiKey, publicOrigin } = options;
+  const { store, auth, apiKey, publicOrigin, proxySso } = options;
   if (!apiKey) throw new Error("API_KEY not set");
   const app = express();
   const server = http.createServer(app);
@@ -74,17 +76,34 @@ export function createLocalApi(options: LocalApiOptions) {
   });
   app.use(express.json({ limit: "64mb" }));
 
+  const internalRequest = (req: Request): boolean =>
+    ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
+      req.socket.remoteAddress ?? "",
+    ) && req.get("x-api-key") === apiKey;
   const internal: RequestHandler = (req, res, next) => {
-    if (req.get("x-api-key") !== apiKey) {
+    if (!internalRequest(req)) {
       res.status(401).json({ error: "Invalid server key" });
       return;
     }
     next();
   };
+  const matchesProxyIdentity = (
+    req: Request,
+    res: Response,
+    account: LocalAccount,
+  ): boolean => {
+    if (!proxySso || internalRequest(req)) return true;
+    const identity: ProxyIdentity | undefined = res.locals.proxyIdentity;
+    return (
+      identity !== undefined &&
+      store.accountByOidcIdentity(identity.issuer, identity.subject)?.id ===
+        account.id
+    );
+  };
   const signedIn: RequestHandler = async (req, res, next) => {
     const token = req.get("Authorization")?.replace(/^Bearer /, "") ?? "";
     const account = await auth.authenticate(token);
-    if (!account) {
+    if (!account || !matchesProxyIdentity(req, res, account)) {
       res.status(401).json({ error: "Sign in required" });
       return;
     }
@@ -108,6 +127,19 @@ export function createLocalApi(options: LocalApiOptions) {
 
   app.get("/health", (_req, res) => res.json({ status: "ok" }));
   app.get("/.well-known/jwks.json", (_req, res) => res.json(auth.jwks));
+  app.use(["/auth/register", "/auth/login"], (_req, res, next) => {
+    if (proxySso)
+      return res.status(404).json({ error: "Password sign-in is disabled" });
+    next();
+  });
+  app.use(async (req, res, next) => {
+    if (!proxySso || internalRequest(req)) return next();
+    const identity = await proxySso.authenticate(req.headers);
+    if (!identity)
+      return res.status(401).json({ error: "SSO sign-in required" });
+    res.locals.proxyIdentity = identity;
+    next();
+  });
   app.use(
     ["/auth/register", "/auth/login"],
     rateLimit({
@@ -148,7 +180,35 @@ export function createLocalApi(options: LocalApiOptions) {
   });
   app.post("/auth/refresh", async (req, res) => {
     const token = sessionCookie(req);
-    const session = token ? await auth.refresh(token) : null;
+    let session = token ? await auth.refresh(token) : null;
+    if (proxySso) {
+      const identity: ProxyIdentity | undefined = res.locals.proxyIdentity;
+      if (!identity)
+        return res.status(401).json({ error: "SSO sign-in required" });
+      let account = store.accountByOidcIdentity(
+        identity.issuer,
+        identity.subject,
+      );
+      if (!account) {
+        const username = LocalUsernameSchema.safeParse(identity.username);
+        account = username.success
+          ? store.findOrCreateOidcProfile(
+              identity.issuer,
+              identity.subject,
+              username.data,
+            )
+          : null;
+        if (!account)
+          return res.status(409).json({
+            error: "SSO profile requires a valid, available display name",
+          });
+      }
+      const previous = session ? await auth.authenticate(session.jwt) : null;
+      if (previous?.id !== account.id) {
+        if (token) auth.logout(token);
+        session = await auth.createSession(account);
+      }
+    }
     if (!session) {
       clearSession(res);
       return res.status(401).json({ error: "Session expired" });
@@ -196,6 +256,10 @@ export function createLocalApi(options: LocalApiOptions) {
     );
   });
   app.delete("/users/@me", (req, res) => {
+    if (proxySso)
+      return res.status(403).json({
+        error: "Managed SSO account deletion is unavailable",
+      });
     const account = store.sessionAccount(
       sessionCookie(req) ? sessionTokenHash(sessionCookie(req)!) : "",
     );
@@ -388,6 +452,14 @@ export function createLocalApi(options: LocalApiOptions) {
     auth,
     store,
     apiKey,
+    proxyAccount: proxySso
+      ? async (req) => {
+          const identity = await proxySso.authenticate(req.headers);
+          return identity
+            ? store.accountByOidcIdentity(identity.issuer, identity.subject)
+            : null;
+        }
+      : undefined,
   });
   app.use((_req, res) =>
     res

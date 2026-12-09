@@ -11,6 +11,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { hasLinkedIdentity } from "../AccountIdentity";
 import { logOut } from "../Auth";
+import { ClientEnv } from "../ClientEnv";
 import { gamePortal, type PortalUser } from "../GamePortal";
 import { showInGameConfirm } from "../InGameModal";
 import {
@@ -472,6 +473,10 @@ export class NavAccountMenu extends LitElement {
     );
     if (!confirmed) return;
     await logOut();
+    if (ClientEnv.ssoEnabled()) {
+      window.location.assign("/outpost.goauthentik.io/sign_out");
+      return;
+    }
     // Reload so every consumer of the session starts from a signed-out state.
     window.location.reload();
   }

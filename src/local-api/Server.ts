@@ -3,8 +3,10 @@ import { createLocalApi } from "./LocalApi";
 import { LocalAuth } from "./LocalAuth";
 import { localPublicOrigin } from "./LocalSchemas";
 import { LocalStore } from "./LocalStore";
+import { ProxySso } from "./ProxySso";
 
 const publicOrigin = localPublicOrigin(process.env.PUBLIC_ORIGIN);
+const proxySso = ProxySso.fromEnvironment(process.env);
 const apiKey = process.env.API_KEY;
 if (!apiKey) throw new Error("API_KEY not set");
 process.umask(0o077);
@@ -22,6 +24,7 @@ const { server, closeMatchmaking } = createLocalApi({
   auth,
   apiKey,
   publicOrigin,
+  proxySso,
 });
 server.listen(8787, "127.0.0.1", () =>
   console.log("Local API listening on 127.0.0.1:8787"),

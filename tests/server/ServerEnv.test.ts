@@ -2,6 +2,18 @@ import { GAME_ID_REGEX } from "@openfront/engine-api/Schemas";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ServerEnv } from "../../src/server/ServerEnv";
 
+describe("ServerEnv proxy SSO mode", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  test.each([undefined, "", "false", "TRUE", "1", "true"])(
+    "requires the explicit true setting (%s)",
+    (value) => {
+      vi.stubEnv("PROXY_SSO_ENABLED", value);
+      expect(ServerEnv.proxySsoEnabled()).toBe(value === "true");
+    },
+  );
+});
+
 // A deployed server's identity, as deploy.sh writes it into the env file.
 function stubIdentity(
   subdomain: string,

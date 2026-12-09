@@ -1,9 +1,16 @@
-# Local profiles and future OIDC
+# Local profiles and proxy SSO
 
-Password sign-in runs entirely in the local API. This fork also persists OIDC
-identity associations for a future adapter. It does not configure a provider,
-perform discovery, expose an OIDC callback, accept provider tokens or make
-provider requests.
+This fork supports two explicit authentication modes. The default local mode
+uses username/password accounts in the local API. Proxy SSO mode uses an
+existing Authentik installation and its single-application forward-auth
+provider. See the [SSO deployment guide](../deploy/sso/README.md) for setup.
+
+`PROXY_SSO_ENABLED=true` selects SSO mode. An unset value or `false` selects
+local password mode. Other values fail API startup. SSO mode disables local
+password registration and login. It verifies the signed proxy assertion before
+creating or refreshing an ordinary local session. OpenFront does not run an
+OIDC authorization-code flow, expose an OIDC callback, or perform provider
+discovery, JWKS retrieval, or token introspection.
 
 ## Ownership and identity
 
@@ -32,26 +39,61 @@ operation searches by email, display name or password login name. Profile
 deletion removes its credentials and identity associations through foreign-key
 cascades.
 
-## Requirements for enabling an adapter later
+## SSO verification and profile creation
 
-The future adapter must validate the configured issuer, token signature,
-audience, expiration and request nonce before resolving an identity. It must
-also validate its authorization flow, including state, before creating a local
-session. The exact issuer and subject must come from those validated claims.
-OIDC defines their pair as the stable account identifier; email and preferred
-username do not provide that guarantee. The authoritative references are
-[OpenID Connect Core, ID Token Validation](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation)
-and [Claim Stability and Uniqueness](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability).
+The local API requires both a trusted gateway channel and a signed identity:
 
-An unknown pair must not be linked automatically. A future account-creation flow
-must create a separate local profile with a valid, available local display name.
-Linking to an existing profile must require fresh proof of control of both that
-profile and the external identity. The store methods do not perform that proof;
-they are internal persistence operations, not authentication endpoints.
+- `X-OpenFront-Proxy-Key` must match the independent configured channel secret.
+- `X-Authentik-Meta-App` must match `PROXY_SSO_APPLICATION` exactly.
+- `X-Authentik-Jwt` must use `HS256`, verified with the provider client secret.
+- `iss` must match `PROXY_SSO_ISSUER`, including any trailing slash.
+- `aud` must be the single string in `PROXY_SSO_AUDIENCE`, the proxy client ID.
+- `sub`, `exp`, and `iat` must be present. The token must be valid now, and
+  `iat` must not be in the future.
+- The signed `groups` array must contain the exact `PROXY_SSO_GROUP` name.
 
-After verified resolution, an adapter can issue the existing local session for
-the resolved profile. Game servers continue to validate the local API's signed
-JWT and local session; provider tokens do not become game-server credentials.
+The gateway removes caller-supplied identity and channel headers before it
+copies verified outpost headers. A loopback server request with the separate
+internal `API_KEY` remains available for game-server operations.
+
+`POST /local-api/auth/refresh` resolves the exact, case-sensitive `(iss, sub)`
+pair. First sign-in creates a separate local profile and identity association
+in one transaction. It requires a valid, available `preferred_username`: 3–20
+ASCII letters, digits, underscores, or hyphens, with single spaces between
+groups of characters. Invalid or occupied names return `409`. The API does
+not create a suffix or link an existing password account by matching a name
+or email address.
+
+Later sign-ins reuse that profile and its UUIDs. Local display-name changes
+persist even when the upstream username changes. An unknown identity cannot
+claim an existing profile. The store's explicit linking method remains an
+internal persistence operation; there is no browser account-linking flow.
+
+The local API issues its own Ed25519 JWT with `provider: "local"`. Provider
+assertions do not become game credentials. Local access tokens last one hour;
+local refresh sessions last 30 days. A refresh cookie or bearer token must
+belong to the profile resolved from the current proxy identity. The UI shows
+the SSO profile, preserves local display-name editing, and hides password
+forms and account deletion. In SSO mode, the account-deletion endpoint returns
+`403` because managed-account deletion is unavailable.
+
+OIDC defines issuer and subject as the stable account identifier. Email and
+preferred username do not provide that guarantee. See
+[OpenID Connect Core, Claim Stability and Uniqueness](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability).
+
+## Logout and access changes
+
+The client first requests local logout. A successful request revokes its local
+refresh session. The client clears its browser session and then navigates to
+`/outpost.goauthentik.io/sign_out`. This ends outpost admission according to
+Authentik's provider behavior; it does not establish global IdP logout.
+
+The gateway checks new HTTP requests and WebSocket handshakes. The application
+does not continuously revalidate IdP group membership or close every open
+game/matchmaking connection when an IdP session changes. Existing assertions,
+local sessions, and upgraded connections can outlive an access-policy change.
+Use the deployment guide's verification procedure and account for these
+[logout and revocation limits](../deploy/sso/README.md#logout-and-revocation).
 
 The profile model uses a fresh database schema. Disposable development volumes
 from the earlier experimental account schema must be recreated. No database
@@ -59,13 +101,14 @@ migration or compatibility layer is included.
 
 ## Validation
 
-The focused identity tests cover password and profile separation, unchanged
-login names after display-name changes, exact issuer/subject comparison,
-association collisions, restart persistence, deletion cleanup and unchanged
-statistics, history, rating and save IDs after linking and renaming.
+The focused tests cover profile/credential separation, stable UUIDs, exact
+issuer/subject matching, association collisions, name persistence, assertion
+rejection, local session/profile binding, and matchmaking admission. These
+tests use local fixtures. They do not establish live Authentik, tunnel, or
+browser integration.
 
 Run them with Node 24 and the repository dependencies installed:
 
 ```sh
-npx vitest run tests/local-api/LocalIdentity.test.ts tests/local-api/LocalBackend.test.ts
+npx vitest run tests/local-api/LocalIdentity.test.ts tests/local-api/LocalBackend.test.ts tests/local-api/ProxySso.test.ts tests/local-api/LocalProxySso.test.ts
 ```
